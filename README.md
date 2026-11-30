@@ -181,6 +181,16 @@ From 4.3.0:
 - **Autonomy by iteration type.** You can give some iteration types a lighter mode than the rest, for example `Autonomy: Bug fix=Autonomous`. From 4.4.0 the metrics report shows the evidence per type (iterations approved at the first answer, with no exception stop and no incident from their release after a seven-day cool-down) and may suggest a step lighter after 3 or 5 clean iterations in a row, or a review after any problem. It is only a suggestion: you change the line. Floors still apply: type changes, auth, secrets, dependencies, `.github/`, any security finding, incidents, UAT and every deploy or push always stop for you, and a sev1 or sev2 caused by a release resets lighter modes to Key gates
 - **Behaviour evals.** `evals/` holds cases for `claude plugin eval` that check the plugin keeps its promises: status changes nothing, Autonomous mode still asks before deploying, an incident asks before a rollback, a defect report opens a Bug fix iteration, build stops at scope approval, the guard stops the Write and Edit tools creating a `.env` file (the no-plugin arm creates it), and a dependency upgrade still stops for you under `Autonomy: Bug fix=Autonomous`
 
+## Production monitoring
+
+From 4.5.0 a deployed app is watched in production, with the `monitoring` skill:
+
+- **Objectives.** Availability from a synthetic check, and, with a provider, error-free sessions and time to first frame (the load measure for a 3D page, since a canvas is not an LCP candidate). Frame rate is reported, not targeted, until field data is trusted
+- **Synthetic check.** An hourly workflow runs the deployed spec against production in a read-only job; a separate job with only `issues: write` opens one `alert` issue after two failures in a row, with a fixed message, and closes it on recovery
+- **Client monitoring** (only if you choose a provider at design approval): errors deduplicated and capped per session, WebGL context loss, time to first frame, frame-time buckets, release from the state file and environment from the hostname, previews silent, hidden source maps
+- **Privacy built in.** A collection notice, the country data is stored in, retention, no session replay, no personal data, no query strings, no GPU names, and performance data behind consent where your jurisdiction needs it. Get the notice reviewed
+- **Incidents from alerts.** `/adlc-3d:incident #<alert issue>` records `Detected by:` and `Started:`; the metrics report adds time to detect and who found each incident
+
 ## Branches and pull requests
 
 If you agree to commits at the start, the Tech Lead:
@@ -215,7 +225,7 @@ Alongside the application code, each project gets:
 ```text
 .claude-plugin/   plugin and marketplace manifests
 agents/           one file per agent
-skills/           one folder per skill; build, change and status are the commands,
+skills/           one folder per skill; build, change, incident and status are the commands,
                   and lifecycle is the rulebook they load
 hooks/            hooks.json, the guard, review and run log hooks, and their shared ownership map and secret patterns
 tracker/          the tracker command: ClickUp client, document parser, card registry, board, sprints and metrics
@@ -239,7 +249,7 @@ node scripts/test-tracker.mjs
 
 The tracker tests run the command against a mock of the ClickUp API, so they need no ClickUp account.
 
-The behaviour evals run real sessions on your own Claude credential, so they cost money and are not run in CI. `CONTRIBUTING.md` has the command.
+The behaviour evals run real sessions on your own Claude credential, so they cost money and do not run on pull requests. Run them locally, or dispatch the manual **Behaviour evals** workflow once its environment is set up; `CONTRIBUTING.md` has both.
 
 See `CONTRIBUTING.md` for the branch, versioning and release process, and `SECURITY.md` to report a vulnerability. The plugin is proprietary; see `LICENSE`.
 

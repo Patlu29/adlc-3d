@@ -58,6 +58,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      # Only when the monitoring provider needs source maps (the monitoring skill): keep them out
+      # of the site, so neither staging nor production serves them.
+      # - run: mkdir -p sourcemaps && cd dist && find . -name '*.map' -exec cp --parents {} ../sourcemaps/ \; -delete
+      # - uses: actions/upload-artifact@v4
+      #   with: { name: sourcemaps, path: sourcemaps }
       - uses: actions/upload-artifact@v4
         with:
           name: dist

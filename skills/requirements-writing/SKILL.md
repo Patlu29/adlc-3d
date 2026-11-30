@@ -52,6 +52,7 @@ Always include a target for each of these, even if it is an assumption:
 | Accessibility | WCAG 2.2 AA for the 2D UI; keyboard alternatives for core 3D actions; respects reduced motion |
 | Privacy and security | No personal data collected unless a requirement needs it; no requests to third-party domains at runtime unless a requirement needs them |
 | Content accuracy | Every fact the app shows comes from a named source, recorded with the date it was checked |
+| Service-level objectives | Availability 99.5% of synthetic checks over 30 days; with a monitoring provider, also error-free sessions 99% and time to first frame under 5 s at the 75th percentile on desktop. The monitoring skill has the sources and the privacy requirements that come with a provider |
 
 For each non-functional requirement, state how it will be verified: an automated test, a measurement on a named class of device, or a manual check. A target nobody can verify in this project's environment, such as frame rate on a real phone, must say who verifies it and when.
 

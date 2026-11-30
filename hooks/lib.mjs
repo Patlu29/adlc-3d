@@ -54,6 +54,7 @@ export const OWNERSHIP = [
   ["src/state/", ["frontend-developer"]],
   ["src/hooks/", ["frontend-developer"]],
   ["src/data/", ["frontend-developer"]],
+  ["src/monitoring/", ["frontend-developer"]],
   ["src/App.tsx", ["frontend-developer"]],
   ["src/main.tsx", ["frontend-developer"]],
   ["server/", ["backend-developer"]],

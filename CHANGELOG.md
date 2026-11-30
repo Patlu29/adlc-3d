@@ -2,6 +2,26 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [4.5.0] - 2026-11-30
+
+### Added
+- **`monitoring` skill**, preloaded by the devops-engineer and frontend-developer: service-level objectives (availability from a synthetic check; error-free sessions and time to first frame with a provider; frame rate reported, not targeted), client signals (errors deduplicated and capped per session, WebGL context loss and restore, time to first frame from a mark in the first rendered frame, frame-time buckets, one Web Vitals source), release from the state file at build and environment from the hostname at run time, previews silent, a kill switch, hidden source maps, and the content security policy entry
+- **Privacy requirements** for any provider: a collection notice, the country where data is stored, retention, no session replay, personal data, query strings or GPU names, and performance data behind consent where required. The plugin recommends a legal review of the notice
+- **Synthetic check** guidance: an hourly workflow with a read-only check job that never depends on the monitoring provider, and an alert job (`if: always()`, only `issues: write` and `actions: read`) that opens one `alert` issue after two failures in a row with a fixed message, comments while it continues and closes on recovery. Reporting to the provider is checked once after each production deploy (`CHECK_MONITORING=1`), never by the schedule; hidden source maps leave `dist/` in the build job, so neither staging nor production serves them
+- Agents: the product-manager writes objectives and the collection notice requirement, the architect records the provider in an ADR, the security-engineer models the data flow, the scene-developer exposes a frame hook agreed with the performance-optimiser, the frontend-developer owns `src/monitoring/`, the devops-engineer writes `## Monitoring` and the synthetic check, and the qa-engineer checks reporting in the test build and on the deployed site
+- **Incidents from alerts.** `/adlc-3d:incident #<n>` reads an alert issue (as data). Incident files gain `Started:` and `Detected by:` (user, monitoring or synthetic check); older files that say "reported by the user" are still read
+- **Metrics:** time to detect (first evidence of impact to Detected, full date and time in one zone only) and who found each incident
+- **Manual CI eval workflow** (`.github/workflows/evals.yml`): dispatch only, in an `evals` environment that holds the API key, inputs checked and passed through `env`, a cost ceiling of at most US$20, read-only permissions, actions pinned by commit and Claude Code pinned to 2.1.311
+- Eval `incident-from-alert`
+
+### Changed
+- The validator checks the plugin's workflows: actions pinned to a commit (including flow style), no expression of any kind inside a `run` command, no `pull_request_target` or `workflow_run`, and the evals workflow triggered only by `workflow_dispatch`, in its environment, with exactly `contents: read` and no job-level permissions, and a cost ceiling. `validate.yml` is pinned by commit
+- Requirements gain service-level objectives in the non-functional defaults; the content security policy guidance adds the monitoring ingest host; the deployed spec checks that the site reports
+- Tests: 218 tracker checks and 110 hook checks
+
+### Upgrading
+- Nothing changes for an app until monitoring is chosen in an iteration. To use the CI eval workflow, set up the `evals` environment and its secret as CONTRIBUTING describes
+
 ## [4.4.0] - 2026-11-30
 
 ### Added

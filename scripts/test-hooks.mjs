@@ -175,6 +175,9 @@ expectReview("security-engineer writing its threat model gets no warning", edit(
 expectReview("security-engineer editing server code gets a warning", edit(project, "src/scene/Camera.ts", "adlc-3d:security-engineer"), [["owned by scene-developer", true]]);
 expectReview("code-reviewer writing its review gets no warning", edit(project, "docs/code-review.md", "adlc-3d:code-reviewer"), [["owned by", false]]);
 expectReview("code-reviewer editing source gets a warning", edit(project, "src/scene/Camera.ts", "adlc-3d:code-reviewer"), [["owned by scene-developer", true]]);
+file(join(project, "src/monitoring/init.ts"), "export const ready = true;\n");
+expectReview("frontend-developer owns src/monitoring", edit(project, "src/monitoring/init.ts", "adlc-3d:frontend-developer"), [["owned by", false]]);
+expectReview("the scene-developer is warned off src/monitoring", edit(project, "src/monitoring/init.ts", "adlc-3d:scene-developer"), [["owned by frontend-developer", true]]);
 expectReview("own handoff note gets no warning", edit(project, "docs/handoffs/qa-engineer.md", "adlc-3d:qa-engineer"), [["owned by", false]]);
 expectReview("another agent's handoff note gets a warning", edit(project, "docs/handoffs/qa-engineer.md", "adlc-3d:architect"), [["owned by qa-engineer", true]]);
 expectReview("an agent from another plugin is ignored", edit(project, "src/ui/Panel.tsx", "other-plugin:helper"), [["adlc-3d review", false]]);

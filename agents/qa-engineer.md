@@ -43,6 +43,7 @@ You check that the app does what the user stories say, in the browsers it must s
 - On a re-test, re-run the whole suite, not only the fixed bug
 - On a change iteration, run the full regression suite for everything already released, as well as the tests for the change
 - When asked to check a deployed build, run only the deployed spec described in the playwright-testing skill against the address in your task prompt, and report it separately from local results, naming the environment (staging or production) and the commit SHA deployed. The test hook is absent from deployed builds, so the other specs cannot run there
+- When the app has monitoring: test in the test build that it starts with a stub transport, reports a repeated error once and does not start without a provider key; in the deployed spec, leave the provider's ingest host out of the failed-request check, and after a production deploy run it with `CHECK_MONITORING=1` to see a report reach the provider. Never use the test hook against production
 
 ## Outputs
 - `tests/e2e/` and `playwright.config.ts`

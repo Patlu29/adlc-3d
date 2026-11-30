@@ -99,6 +99,7 @@ The policy starts as `Content-Security-Policy-Report-Only`, which reports violat
 - Textures and models loaded through blob or data URLs need `img-src 'self' blob: data:` and `connect-src 'self' blob: data:` plus any asset domain. `GLTFLoader` reads textures embedded in a GLB with `fetch()` on a blob URL, so without `blob:` in `connect-src` they fail once the policy is enforced
 - Libraries that inject styles at runtime (such as Leva, or CSS-in-JS) need `style-src 'self' 'unsafe-inline'`. Prefer removing them from the production build to loosening the policy
 - Anything loaded from another domain, such as a drei `Environment` preset, needs that domain in `connect-src`, and the domain must also be listed in `docs/architecture.md`. Self-hosting is better
+- A monitoring provider needs its ingest host in `connect-src`, and nothing broader (the monitoring skill)
 - Test the deployed preview with the policy on, and look for policy violations in the console
 
 ## Sub-path deployments
