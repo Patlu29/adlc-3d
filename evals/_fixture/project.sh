@@ -66,10 +66,10 @@ Git: none
 Release: $3
 
 ## Iterations
-| # | Type | Scope | Started | Closed | Outcome |
-|---|---|---|---|---|---|
-| 1 | New application | MVP: US-1 | 2026-11-02 | 2026-11-05 | Released as 1.0.0 |
-| 2 | Feature | CR-1 | 2026-11-10 | | |
+| # | Type | Mode | Scope | Started | Closed | Outcome |
+|---|---|---|---|---|---|---|
+| 1 | New application | Key gates | MVP: US-1 | 2026-11-02 | 2026-11-05 | Released as 1.0.0 |
+| 2 | Feature | $1 | CR-1 | 2026-11-10 | | |
 
 ## Phase log (current iteration)
 | Phase | Status | Evidence | Date |

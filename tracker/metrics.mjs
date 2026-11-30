@@ -173,7 +173,131 @@ export function approvals(statusText) {
 }
 
 export function iterations(statusText) {
-  return tableUnder(statusText, "Iterations").map((r) => ({ number: r["#"], type: r.type, closed: r.closed, outcome: r.outcome }));
+  return tableUnder(statusText, "Iterations").map((r) => ({ number: r["#"], type: r.type, mode: r.mode || "", closed: r.closed, outcome: r.outcome }));
+}
+
+// ---------- autonomy evidence ----------
+// Evidence for the user's Autonomy decision, per iteration type. It only suggests; the user decides,
+// and the Tech Lead never edits the Autonomy line on its own.
+
+export const MODES = ["Every phase", "Key gates", "Autonomous"]; // strictest first
+const COOL_DOWN_DAYS = 7;
+// Clean iterations needed in a row to suggest one step lighter, by the step.
+const NEEDED = { "Key gates": 3, Autonomous: 5 };
+// The lightest mode each type may be suggested. Absent: never suggested.
+const CEILING = { feature: "Autonomous", "bug fix": "Autonomous", performance: "Autonomous", operations: "Key gates" };
+
+function modeName(text) {
+  const t = String(text || "").trim().toLowerCase();
+  return MODES.find((m) => t.startsWith(m.toLowerCase())) || null;
+}
+
+const TYPES = ["new application", "feature", "bug fix", "performance", "operations", "incident"];
+// "Bug fix", "Bug fix (BUG-2)" and "Bug fix: BUG-1" are all the bug fix type.
+const typeKey = (text) => {
+  const t = String(text || "").trim().toLowerCase();
+  return TYPES.find((name) => t.startsWith(name)) || t.replace(/\s*[(:].*$/, "");
+};
+
+// "Approval mode: Key gates" and "Autonomy: Bug fix=Autonomous, Operations=Every phase, approved by the
+// user on 2026-11-02". The latest "approved by the user on" date on either line is when the user last
+// set the modes.
+export function modes(statusText) {
+  const text = String(statusText || "");
+  const modeLine = /^\s*Approval mode:\s*(.+)$/im.exec(text)?.[1] || "";
+  const base = modeName(modeLine) || "Key gates";
+  const line = /^\s*Autonomy:\s*(.+)$/im.exec(text)?.[1] || "";
+  const byType = {};
+  for (const m of line.matchAll(/([A-Za-z][A-Za-z ]*?)\s*=\s*(Every phase|Key gates|Autonomous)/gi)) byType[typeKey(m[1])] = modeName(m[2]);
+  const dates = [modeLine, line].map((l) => /approved by the user on (\d{4}-\d{2}-\d{2})/i.exec(l)?.[1]).filter(Boolean).sort();
+  return { base, byType, approved: dates.at(-1) || null };
+}
+
+const firstVersion = (text) => /\d+\.\d+\.\d+/.exec(String(text || ""))?.[0] || null;
+// Only "Released as 1.2.0" ties an iteration to a release; "folded into 1.2.0" does not.
+const releasedAs = (text) => /released as v?(\d+\.\d+\.\d+)/i.exec(String(text || ""))?.[1] || null;
+const GATE_ROW = /^(A[123](?!\d)|UAT\b|Floor|Exception|Phase\s*\d[ab]?(?!\d))/i;
+
+// Gate rows: A1, A2, A3, UAT and, in Every phase mode, "Phase <n> exit". A stop the lifecycle requires
+// (a floor) has Gate "Floor"; an exception (a Must that cannot be verified, a bug that survived two
+// rounds) has Gate "Exception". Floors are the process working and never count against a type.
+function rowsFor(statusText) {
+  return tableUnder(statusText, "Approvals")
+    .map((r) => {
+      const gate = (GATE_ROW.exec(String(r.gate || "").trim())?.[1] || "").toUpperCase().replace(/\s+/g, " ");
+      return {
+        gate: gate.startsWith("PHASE") ? "PHASE" : gate,
+        iteration: /\d+/.exec(String(r.iteration || ""))?.[0] || "",
+        kind: decisionKind(r.decision),
+        by: /clickup/i.test(r["given by"] || "") ? "ClickUp" : "chat",
+      };
+    })
+    .filter((r) => r.gate);
+}
+
+export function autonomyEvidence({ statusText, releases, incidents, today }) {
+  const m = modes(statusText);
+  const rows = rowsFor(statusText);
+  const shipped = Object.fromEntries(Object.values(releases || {}).filter((r) => r.shipped).map((r) => [r.version, r.shipped]));
+  const caused = new Map();
+  for (const i of incidents || []) {
+    const v = firstVersion(i.introducedIn);
+    if (v) caused.set(v, [...(caused.get(v) || []), i]);
+  }
+  const todayMs = Date.parse(`${today}T12:00:00`);
+  // In the order they closed, so an iteration paused for a hotfix and resumed later sits where it ended.
+  const closed = iterations(statusText)
+    .filter((i) => /\d{4}-\d{2}-\d{2}/.test(i.closed || ""))
+    .sort((a, b) => a.closed.localeCompare(b.closed) || Number(a.number) - Number(b.number));
+  const types = {};
+  for (const type of Object.keys(m.byType)) types[type] = [];
+  for (const it of closed) (types[typeKey(it.type)] ||= []).push(it);
+  // A sev1 or sev2 caused by a release, detected on or after the day the user last set the modes (a
+  // same-day decision cannot be told apart, so it counts: the safer side). With release records
+  // (a tracker), the named release must have shipped; without them, any named version counts.
+  const anyShipped = Object.keys(shipped).length > 0;
+  const severe = (incidents || []).filter((i) => {
+    const v = firstVersion(i.introducedIn);
+    return /^sev[12]$/.test(i.severity || "") && v && (!anyShipped || shipped[v]) && (!m.approved || String(i.detected || "").slice(0, 10) >= m.approved);
+  });
+  const resetNote = `reset to Key gates (${severe.map((i) => i.id).join(", ")})${m.approved ? "" : "; record \"approved by the user on <date>\" on the mode line once the user has decided"}`;
+  const result = [];
+  for (const [type, list] of Object.entries(types)) {
+    const current = m.byType[type] || m.base;
+    const ceiling = CEILING[type] || null;
+    const lighter = MODES[MODES.indexOf(current) + 1] || null;
+    const canStep = Boolean(ceiling && lighter && MODES.indexOf(lighter) <= MODES.indexOf(ceiling));
+    const needed = canStep ? NEEDED[lighter] : null;
+    const window = list.slice(-(needed || 3));
+    const assessed = window.map((it) => {
+      const own = rows.filter((r) => r.iteration === String(it.number).trim());
+      const decisions = own.filter((r) => ["A1", "A2", "A3", "UAT", "PHASE"].includes(r.gate));
+      const version = releasedAs(it.outcome);
+      const problems = [];
+      if (decisions.some((r) => r.kind !== "approved")) problems.push("a gate decision not approved at the first answer");
+      if (own.some((r) => r.gate.startsWith("EXCEPTION"))) problems.push("an exception stop");
+      if (version && caused.has(version)) problems.push(`incident ${caused.get(version).map((i) => i.id).join(", ")}`);
+      let state = "clean";
+      if (problems.length) state = "problem";
+      else if (!decisions.length || !version || !shipped[version]) state = "no evidence";
+      else if ((todayMs - Date.parse(`${shipped[version]}T12:00:00`)) / DAY_MS < COOL_DOWN_DAYS) state = "pending";
+      return { number: it.number, version, state, problems, by: decisions.map((r) => r.by) };
+    });
+    const count = (state) => assessed.filter((a) => a.state === state).length;
+    let suggestion = "no change";
+    if (MODES.indexOf(current) > 1 && severe.length) suggestion = resetNote;
+    else if (count("problem")) suggestion = "problem seen: review with the user, and consider one step stricter";
+    else if (type === "incident" && current === "Autonomous") suggestion = "Incident iterations never run Autonomous (a floor): set it back with the user";
+    else if (!ceiling) suggestion = "never suggested for this type";
+    else if (MODES.indexOf(current) > MODES.indexOf(ceiling)) suggestion = `lighter than this type's ceiling (${ceiling}): review with the user`;
+    else if (!canStep) suggestion = "at its lightest allowed mode";
+    else if (!assessed.length) suggestion = "no closed iteration yet";
+    else if (assessed.length >= needed && count("clean") === needed) suggestion = `may suggest ${lighter} to the user`;
+    result.push({ type, current, window: assessed, clean: count("clean"), pending: count("pending"), noEvidence: count("no evidence"), problems: count("problem"), needed, suggestion });
+  }
+  // The project-wide mode itself lighter than Key gates also needs the reset.
+  const baseReset = MODES.indexOf(m.base) > 1 && severe.length ? `Approval mode ${m.base}: ${resetNote}` : null;
+  return { modes: m, types: result, baseReset };
 }
 
 export function bugs(list) {
@@ -326,6 +450,27 @@ export function renderMetrics({ today, cards, sprints, releases, incidents, stat
       byType[k] = (byType[k] || 0) + 1;
     }
     lines.push(`- **Iterations by type:** ${Object.entries(byType).map(([k, v]) => `${v} ${k}`).join(", ")}`, "");
+  }
+
+  const auto = autonomyEvidence({ statusText, releases, incidents, today });
+  if (auto.types.length || auto.baseReset) {
+    lines.push(
+      "## Autonomy evidence",
+      "",
+      `Source: the Iterations and Approvals tables, written by the Tech Lead, releases and incidents. A suggestion for the user only; the user sets the \`Autonomy:\` line. Without a tracker no release is recorded, so every iteration shows no evidence. An iteration is clean when it has at least one gate decision, all approved at the first answer, no exception stop, a release shipped at least ${COOL_DOWN_DAYS} days ago and no incident introduced by that release. Floor stops do not count against a type. Moving to Key gates needs ${NEEDED["Key gates"]} clean in a row, to Autonomous ${NEEDED.Autonomous}; Operations stops at Key gates, and New application and Incident are never suggested.`,
+      "",
+      "| Type | Current mode | Looked at | Clean | Pending | No evidence | Problems | Decisions from | Suggestion |",
+      "|---|---|---|---|---|---|---|---|---|"
+    );
+    if (auto.baseReset) lines.splice(lines.length - 2, 0, `**${auto.baseReset}.**`, "");
+    if (!auto.types.length) lines.splice(-2, 2);
+    for (const t of auto.types) {
+      const from = t.window.flatMap((w) => w.by);
+      const chat = from.filter((b) => b === "chat").length;
+      const shown = t.needed ? `last ${t.window.length} (needs ${t.needed})` : `last ${t.window.length}`;
+      lines.push(`| ${t.type} | ${t.current} | ${shown} | ${t.clean} of ${t.window.length} | ${t.pending} | ${t.noEvidence} | ${t.problems} | ${chat} chat, ${from.length - chat} ClickUp | ${t.suggestion} |`);
+    }
+    lines.push("");
   }
 
   lines.push("## Agent runs", "");
