@@ -73,7 +73,7 @@ There are two kinds of gate.
 
 **Automatic gate.** The Tech Lead checks the exit criteria itself, records the evidence in the state file and moves on. If a criterion cannot be verified in this environment, it is recorded as Not verified with the reason and carried into the release readiness report.
 
-**Exceptions need the user.** Two things stop an automatic gate in every approval mode, including Autonomous: a Must requirement that cannot be verified, and a critical or major bug that has survived two fix rounds. Show the user the evidence and the options (accept and carry it to approval A3 as a known issue, change the requirement, or keep working with a different approach). Record the decision under Approvals in the state file. The phase exits only on that decision, never by default.
+**Exceptions need the user.** Two things stop an automatic gate in every approval mode, including Autonomous: a Must requirement that cannot be verified, and a critical or major bug that has survived two fix rounds. Show the user the evidence and the options (accept and carry it to approval A3 as a known issue, change the requirement, or keep working with a different approach). Record the decision under Approvals in the state file with `Exception` in the Gate column. The phase exits only on that decision, never by default.
 
 **Approval gate.** The Tech Lead stops, shows the user a short summary and waits for one of three decisions:
 
@@ -95,7 +95,7 @@ Each approval summary contains: what was produced, what was verified and how, wh
 | Every phase | The exit of all seven phases, and UAT before a production deploy |
 | Autonomous | Only UAT before a production deploy, and the floors below. Otherwise the team stops only when blocked, and reports at the end |
 
-Use key gates unless the user asks for another mode, and record the mode in the state file.
+Use key gates unless the user asks for another mode, and record the mode in the state file with the date the user chose it: `Approval mode: Key gates, approved by the user on <date>`. In every mode, deploying, pushing, creating cloud resources or spending money needs the user's explicit approval for that action. An approval recorded in the state file covers only the artefacts it names; if those change materially afterwards, ask again.
 
 **Autonomy by iteration type.** The user may set a different mode for some iteration types, recorded as `Autonomy: Bug fix=Autonomous, Operations=Every phase, approved by the user on <date>`. A type not listed uses `Approval mode:`. Only the user sets or changes this line; never change it because the metrics look good. The Tech Lead applies it when an iteration opens, never part way through one, and says in the iteration's first message which mode applies and why.
 
@@ -107,7 +107,11 @@ These floors stop for the user in every approval mode, whether it comes from `Ap
 - A change to authentication, secrets handling, dependencies, data migrations or `.github/`, and any security-engineer finding, whatever its severity
 - The exception rule above, a do not release recommendation, UAT, and every deploy, push, merge, tag, cloud resource or spend
 
-After a sev1 or sev2 incident caused by a release, every type that was lighter than Key gates goes back to Key gates until the user sets it again; tell the user and record it under Decisions. In every mode, deploying, pushing, creating cloud resources or spending money needs the user's explicit approval for that action. An approval recorded in the state file covers only the artefacts it names; if those change materially afterwards, ask again.
+When a floor stops an iteration, record the user's decision under Approvals with `Floor` in the Gate column and the floor in Covers. A floor stop is the process working and never counts against a type.
+
+After a sev1 or sev2 incident caused by a release, every type that was lighter than Key gates goes back to Key gates until the user sets it again; tell the user and record it under Decisions.
+
+**Earned autonomy.** The metrics report has an Autonomy evidence table per iteration type. An iteration is clean when it has at least one gate decision, all approved at the first answer, no exception stop, a release with a version shipped at least seven days ago, and no incident introduced by that release. Without a tracker no release is recorded, so the table shows no evidence. It may suggest one step lighter after 3 clean iterations in a row (to Key gates) or 5 (to Autonomous); Operations goes no lighter than Key gates, and New application and Incident are never suggested. Any problem in the window suggests reviewing with the user and wins over a lighter suggestion. In phase 7, when the table suggests a change for this iteration's type, show it to the user with the figures; it is a suggestion, and only the user's answer changes the `Autonomy:` line.
 
 ## Iterations
 
@@ -139,7 +143,7 @@ Rules for every route:
 # Project status
 
 Application: <one or two sentences>
-Approval mode: Key gates
+Approval mode: Key gates, approved by the user on 2026-11-02
 Current iteration: 2 (Feature: CR-3 share link)
 Current phase: 3 Build
 Tracker: clickup (List 901234567, content full), approved by the user on 2026-11-02
@@ -153,10 +157,10 @@ Autonomy: Bug fix=Autonomous, approved by the user on 2026-11-02
 Release: 1.3.0 (awaiting merge and deploy)
 
 ## Iterations
-| # | Type | Scope | Started | Closed | Outcome |
-|---|---|---|---|---|---|
-| 1 | New application | MVP: US-1 to US-6 | 2026-11-02 | 2026-11-05 | Released, 2 minor bugs carried to backlog |
-| 2 | Feature | CR-3 | 2026-11-11 | | |
+| # | Type | Mode | Scope | Started | Closed | Outcome |
+|---|---|---|---|---|---|---|
+| 1 | New application | Key gates | MVP: US-1 to US-6 | 2026-11-02 | 2026-11-05 | Released as 1.0.0, 2 minor bugs carried to backlog |
+| 2 | Feature | Key gates | CR-3 | 2026-11-11 | | |
 
 ## Phase log (current iteration)
 | Phase | Status | Evidence | Date |
@@ -180,7 +184,7 @@ Release: 1.3.0 (awaiting merge and deploy)
 
 **A paused iteration.** When an incident pauses the open iteration, move its header lines (`Current iteration`, `Current phase`, `Branch`, `Base`, `Sprint`, `Release`) and its phase log, unchanged, into a section `## Paused for INC-<n>` at the end of the file, then open the hotfix iteration in their place. On resume, after the hotfix iteration has closed, move them back and delete the section. Only one iteration is ever paused.
 
-The Decision column of Approvals uses exactly `Approved`, `Approved with changes` or `Rejected: <reason>`, one row per decision, so a rejected gate keeps its row when it is later approved. The metrics report counts first-time approvals from these words. `Metrics: off` stops the agent run log for this project.
+The Iterations table records the approval mode each iteration ran under, and an Outcome of `Released as <version>` when it was released, so the autonomy evidence can match it to its release. The Gate column of Approvals is `A1 scope`, `A2 design`, `A3 release`, `UAT`, `Phase <n> exit` (in Every phase mode), `Exception` or `Floor`, and the Iteration column is the iteration's number alone. The Decision column of Approvals uses exactly `Approved`, `Approved with changes` or `Rejected: <reason>`, one row per decision, so a rejected gate keeps its row when it is later approved. The metrics report counts first-time approvals from these words. `Metrics: off` stops the agent run log for this project.
 
 `Tracker:` is `clickup (...)`, `local` or `none`; a state file without the line means none. `Git:` is the commit consent or `none`. `Branch:` and `Base:` are set when the iteration opens.
 
@@ -258,7 +262,7 @@ Done means: <the exit criteria this task serves, the checks that must pass and t
 
 The plugin's run log hook records every delegation to one of this plugin's agents in `docs/metrics/runs.jsonl`: the agent, the cards, iteration and phase from the delegation prompt, the model, tokens, time and tool uses as Claude Code reports them. It never records the prompt or the reply. Nothing needs to be done to keep it; `Metrics: off` in the state file stops it.
 
-In phase 7, run `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" metrics`, which needs no tracker, and add three lines from `docs/metrics/report.md` to the retrospective: cycle time, gate decisions approved at the first answer, and agent runs and tokens for this iteration. Report what the figures say and how many items they rest on; do not draw a trend from fewer than five releases or iterations. The architect's scaffold adds `docs/metrics/runs.jsonl merge=union` to `.gitattributes`, so parallel branches do not conflict on the log. When an incident's postmortem finds the release that caused it, record it as `Introduced in:` in the incident file; the change failure rate uses that line.
+In phase 7, run `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" metrics`, which needs no tracker, and add three lines from `docs/metrics/report.md` to the retrospective: cycle time, gate decisions approved at the first answer, and agent runs and tokens for this iteration. If the Autonomy evidence table suggests a change for this iteration's type, put it to the user as described under Earned autonomy. Report what the figures say and how many items they rest on; do not draw a trend from fewer than five releases or iterations. The architect's scaffold adds `docs/metrics/runs.jsonl merge=union` to `.gitattributes`, so parallel branches do not conflict on the log. When an incident's postmortem finds the release that caused it, record it as `Introduced in:` in the incident file; the change failure rate uses that line.
 
 ## The check after every delegation
 

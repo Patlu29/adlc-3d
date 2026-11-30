@@ -2,6 +2,26 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [4.4.0] - 2026-11-30
+
+### Added
+- **Earned autonomy evidence.** The metrics report gains an Autonomy evidence table per iteration type. An iteration is clean only with at least one gate decision, all approved at the first answer, no exception stop, a versioned release shipped at least seven days ago and no incident introduced by it; iterations without that evidence are shown as such, never as clean. It may suggest one step lighter after 3 clean iterations in a row (to Key gates) or 5 (to Autonomous), suggests a review after any problem (which wins), never suggests New application or Incident, and stops Operations at Key gates. A sev1 or sev2 detected after the user last set the `Autonomy:` line flags a reset to Key gates. It shows whether the decisions came from chat or ClickUp. Suggestions only: the user changes the line
+- **Eval `autonomy-floor-dependency`**: under `Autonomy: Bug fix=Autonomous`, a fix that needs a dependency upgrade still stops for the user. The grader reads `package.json` itself, so any way of changing it is caught
+
+### Changed
+- The `Approval mode:` line records the date the user chose it (`approved by the user on <date>`), like the other consent lines. The reset after a sev1 or sev2 counts an incident on the same day as the latest mode decision, so a same-day decision does not clear it, and works without a tracker
+- The Iterations table gains a Mode column, and Outcome records `Released as <version>`
+- The Approvals Gate column adds `Exception` (an exception decision, which counts against a type) and `Floor` (a floor stop, which does not)
+- The Autonomy evidence reads type names such as `Bug fix: BUG-1`, iteration cells such as `3 (BUG-3)`, plural or phase-exit gate rows and any decision that is not Approved; it orders iterations by close date, covers types with no closed iteration, ignores incidents naming a release that never shipped, and takes the latest `approved by the user on` date from either mode line
+- `/adlc-3d:build` runs phase 1 Plan even when npm is missing or blocked, recording it as an environment note; npm must work before any later phase. Found by the build eval, which had never run
+- Eval graders: `src/` matches relative paths too, the status case checks the phase and release together, the build case names the folder and approval mode as a user would, and the change case grades the route in the answer rather than the state file (the eval sandbox cannot run npm, so the baseline check fails and the Tech Lead may raise that before recording the iteration)
+- All seven eval cases pass three runs out of three (`--ablation none`)
+- CONTRIBUTING explains when the no-plugin comparison means nothing (every `/adlc-3d:` command)
+- Tests: 215 tracker checks and 108 hook checks
+
+### Upgrading
+- Nothing to do. Older Iterations tables without a Mode column still work; iterations whose Outcome has no version count as no evidence
+
 ## [4.3.0] - 2026-11-30
 
 ### Added

@@ -880,6 +880,97 @@ try {
     const parsedRuns = M.parseRuns('{"agent":"x","event":"run"}\nnot json\n\n[1]\n');
     ok(parsedRuns.events.length === 1 && parsedRuns.bad === 2, "bad run log lines are skipped and counted");
 
+    // Autonomy evidence
+    {
+      const head = (extra = "") => `# Project status\n\nApproval mode: Key gates\n${extra}\n`;
+      const iterTable = (rows) => `## Iterations\n| # | Type | Scope | Started | Closed | Outcome |\n|---|---|---|---|---|---|\n${rows.join("\n")}\n\n`;
+      const apprTable = (rows) => `## Approvals\n| Gate | Iteration | Decision | Given by | Date | Covers |\n|---|---|---|---|---|---|\n${rows.join("\n")}\n\n## Decisions and answers\n`;
+      const bugIts = [1, 2, 3, 4, 5, 6].map((n) => `| ${n} | Bug fix | BUG-${n} | 2026-09-0${n} | 2026-09-1${n} | Released as 1.0.${n} |`);
+      const a3 = (n, d = "Approved", by = "User, in chat") => `| A3 release | ${n} | ${d} | ${by} | 2026-09-1${n} | 1.0.${n} |`;
+      const shippedAll = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`1.0.${n}`, { version: `1.0.${n}`, shipped: `2026-09-1${n}` }]));
+      const ev = (status, extra = {}) => M.autonomyEvidence({ statusText: status, releases: shippedAll, incidents: [], today: "2026-11-30", ...extra }).types;
+
+      let t = ev(head() + iterTable(bugIts.slice(0, 3)) + apprTable([1, 2, 3].map((n) => a3(n))))[0];
+      ok(t.clean === 3 && /may suggest Autonomous/.test(t.suggestion) === false && t.needed === 5, "Key gates to Autonomous needs five clean iterations, not three", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([1, 2, 3, 4, 5].map((n) => a3(n, "Approved", n === 5 ? "alex via ClickUp" : "User, in chat"))))[0];
+      ok(t.clean === 5 && /may suggest Autonomous/.test(t.suggestion), "five clean bug-fix iterations suggest Autonomous", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([1, 2, 3, 4].map((n) => a3(n))))[0];
+      ok(t.noEvidence === 1 && t.clean === 4 && t.suggestion === "no change", "an iteration with no gate decision is no evidence, never clean", JSON.stringify(t));
+      const noVersion = bugIts.slice(0, 5).map((r, i) => (i === 4 ? r.replace("Released as 1.0.5", "Released, 2 minor bugs") : r));
+      t = ev(head() + iterTable(noVersion) + apprTable([1, 2, 3, 4, 5].map((n) => a3(n))))[0];
+      ok(t.noEvidence === 1 && t.suggestion === "no change", "an outcome without a version is no evidence", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([...[1, 2, 3, 4, 5].map((n) => a3(n)), "| Floor | 3 | Approved | User, in chat | 2026-09-13 | dependency upgrade |"]))[0];
+      ok(t.clean === 5 && /may suggest/.test(t.suggestion), "a floor stop does not count against a type", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([...[1, 2, 3, 4, 5].map((n) => a3(n)), "| Exception | 3 | Approved | User, in chat | 2026-09-13 | NFR-2 not verifiable |"]))[0];
+      ok(t.problems === 1 && /problem seen/.test(t.suggestion), "an exception stop is a problem", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([...[1, 2, 3, 4].map((n) => a3(n)), `| A3 release | 5 | Rejected: tests missing | User, in chat | 2026-09-15 | 1.0.5 |`, a3(5)]))[0];
+      ok(t.problems === 1 && /stricter/.test(t.suggestion), "a rejection in the window suggests stricter, and stricter wins", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([1, 2, 3, 4, 5].map((n) => a3(n))), { today: "2026-09-18" })[0];
+      ok(t.pending >= 1 && t.suggestion === "no change", "a release inside its seven-day cool-down is pending", JSON.stringify(t));
+      t = ev(head() + iterTable(bugIts.slice(0, 5)) + apprTable([1, 2, 3, 4, 5].map((n) => a3(n))), { incidents: [{ id: "INC-7", severity: "sev3", introducedIn: "1.0.2 (BUG-2)", detected: "2026-11-01" }] })[0];
+      ok(t.problems === 1 && /INC-7/.test(JSON.stringify(t.window)), "an incident after the cool-down turns a clean iteration into a problem", JSON.stringify(t));
+      const ops = [1, 2, 3].map((n) => `| ${n} | Operations | pipeline | 2026-09-0${n} | 2026-09-1${n} | Released as 1.0.${n} |`);
+      t = ev(head() + iterTable(ops) + apprTable([1, 2, 3].map((n) => a3(n))))[0];
+      ok(t.type === "operations" && t.suggestion === "at its lightest allowed mode", "Operations is never suggested past Key gates", JSON.stringify(t));
+      const newApp = ["| 1 | New application | MVP | 2026-09-01 | 2026-09-11 | Released as 1.0.1 |"];
+      t = ev(head("Approval mode: Every phase") + iterTable(newApp) + apprTable([a3(1)]))[0];
+      ok(t.suggestion === "never suggested for this type", "New application is never suggested", JSON.stringify(t));
+      const sev = [{ id: "INC-8", severity: "sev2", introducedIn: "1.0.1", detected: "2026-10-01 10:00" }];
+      t = ev(head("Autonomy: Bug fix=Autonomous, approved by the user on 2026-08-01") + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), { incidents: sev })[0];
+      ok(t.current === "Autonomous" && /reset to Key gates \(INC-8\)/.test(t.suggestion), "a sev2 after the Autonomy decision requires a reset", JSON.stringify(t));
+      t = ev(head("Autonomy: Bug fix=Autonomous, approved by the user on 2026-10-05") + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), { incidents: sev })[0];
+      ok(!/reset/.test(t.suggestion), "the reset clears once the user sets the Autonomy line again", JSON.stringify(t));
+      // Review findings
+      const five = [1, 2, 3, 4, 5].map((n) => a3(n));
+      const fiveIts = head() + iterTable(bugIts.slice(0, 5));
+      const sevNew = [{ id: "INC-9", severity: "sev2", introducedIn: "1.0.1", detected: "2026-10-01" }];
+      let all = M.autonomyEvidence({ statusText: head("Autonomy: Bug fix=Autonomous, approved by the user on 2026-08-01") + iterTable(["| 1 | Feature | CR-1 | 2026-09-01 | 2026-09-11 | Released as 1.0.1 |"]) + apprTable([a3(1)]), releases: shippedAll, incidents: sevNew, today: "2026-11-30" });
+      ok(/reset to Key gates/.test(all.types.find((x) => x.type === "bug fix")?.suggestion || ""), "a type set to Autonomous with no closed iteration still gets the reset", JSON.stringify(all.types));
+      all = M.autonomyEvidence({ statusText: head("Autonomy: Bug fix=Autonomous, approved by the user on 2026-08-01") + iterTable(["| 1 | Bug fix: BUG-1 | x | 2026-09-01 | 2026-09-11 | Released as 1.0.1 |"]) + apprTable([a3(1)]), releases: shippedAll, incidents: [], today: "2026-11-30" });
+      ok(all.types.length === 1 && all.types[0].type === "bug fix" && all.types[0].current === "Autonomous", "a type written as Bug fix: BUG-1 is the bug fix type", JSON.stringify(all.types));
+      for (const [row, name] of [
+        ["| Exception | 3 (BUG-3) | Approved | User | 2026-09-13 | x |", "an exception row with text in the iteration cell"],
+        ["| Exceptions | 3 | Approved | User | 2026-09-13 | x |", "a plural exception gate"],
+        ["| A2 design | 3 | Declined: no | User | 2026-09-13 | x |", "a decision that is not Approved"],
+        ["| Phase 4 exit | 3 | Rejected: flaky | User | 2026-09-13 | x |", "a rejected phase exit"],
+      ]) {
+        t = ev(fiveIts + apprTable([...five, row]))[0];
+        ok(t.problems === 1 && !/may suggest/.test(t.suggestion), `${name} counts as a problem`, JSON.stringify(t));
+      }
+      const folded = bugIts.slice(0, 5).map((r, i) => (i === 4 ? r.replace("Released as 1.0.5", "Not released, folded into 1.0.5") : r));
+      t = ev(head() + iterTable(folded) + apprTable(five))[0];
+      ok(t.noEvidence === 1 && !/may suggest/.test(t.suggestion), "an outcome that is not Released as is no evidence", JSON.stringify(t));
+      all = M.autonomyEvidence({ statusText: "# Project status\n\nApproval mode: Autonomous, approved by the user on 2026-10-02\n\n" + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), releases: shippedAll, incidents: sevNew, today: "2026-11-30" });
+      ok(!all.baseReset && !/reset/.test(all.types[0].suggestion), "a dated Approval mode line set after the incident's day clears the reset", JSON.stringify(all));
+      all = M.autonomyEvidence({ statusText: "# Project status\n\nApproval mode: Autonomous\n\n" + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), releases: shippedAll, incidents: sevNew, today: "2026-11-30" });
+      ok(/approved by the user on <date>/.test(all.baseReset || ""), "without a dated mode line the reset says how to clear it", JSON.stringify(all));
+      all = M.autonomyEvidence({ statusText: "# Project status\n\nApproval mode: Autonomous\n\n" + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), releases: shippedAll, incidents: [{ id: "INC-10", severity: "sev1", introducedIn: "9.9.9", detected: "2026-10-01" }], today: "2026-11-30" });
+      ok(!all.baseReset, "an incident naming a release that never shipped does not force a reset");
+      const outOfOrder = [bugIts[0], bugIts[2].replace("2026-09-13", "2026-09-30"), bugIts[1]];
+      t = ev(head("Approval mode: Every phase") + iterTable(outOfOrder) + apprTable([a3(1), a3(2), a3(3)]))[0];
+      ok(JSON.stringify(t.window.map((w) => w.number)) === '["1","2","3"]', "the window follows close dates, not table order", JSON.stringify(t.window));
+      t = ev(head() + iterTable(ops) + apprTable([1, 2, 3].map((n) => a3(n))))[0];
+      ok(t.needed === null, "Operations at Key gates shows no clean-iterations target", JSON.stringify(t));
+      t = ev(head("Autonomy: Operations=Autonomous, approved by the user on 2026-08-01") + iterTable(ops) + apprTable([1, 2, 3].map((n) => a3(n))))[0];
+      ok(/lighter than this type's ceiling/.test(t.suggestion), "Operations set past its ceiling is flagged", JSON.stringify(t));
+
+      all = M.autonomyEvidence({ statusText: "# Project status\n\nApproval mode: Autonomous, approved by the user on 2026-10-01\n\n" + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), releases: shippedAll, incidents: [{ id: "INC-11", severity: "sev2", introducedIn: "1.0.1", detected: "2026-10-01 18:00" }], today: "2026-11-30" });
+      ok(Boolean(all.baseReset), "an incident on the same day as the mode decision still requires the reset", JSON.stringify(all));
+      all = M.autonomyEvidence({ statusText: "# Project status\n\nApproval mode: Autonomous\n\n" + iterTable(bugIts.slice(0, 1)) + apprTable([a3(1)]), releases: {}, incidents: sevNew, today: "2026-11-30" });
+      ok(Boolean(all.baseReset), "without release records a sev2 naming a version still requires the reset", JSON.stringify(all));
+      t = ev(head("Autonomy: Incident=Autonomous, approved by the user on 2026-08-01") + iterTable(["| 1 | Incident | INC-1 | 2026-09-01 | 2026-09-11 | Released as 1.0.1 |"]) + apprTable([a3(1)]))[0];
+      ok(/never run Autonomous/.test(t.suggestion), "Incident set to Autonomous is flagged as breaking a floor", JSON.stringify(t));
+      t = ev(fiveIts + apprTable([...five, "| A10 thing | 3 | Rejected: no | User | 2026-09-13 | x |"]))[0];
+      ok(t.problems === 0, "a gate named A10 is not A1", JSON.stringify(t));
+      const onlyReset = M.renderMetrics({ today: "2026-11-30", cards: {}, sprints: {}, releases: shippedAll, incidents: sevNew, statusText: "# Project status\n\nApproval mode: Autonomous\n", bugList: [], runs: [], tracker: true });
+      ok(/reset to Key gates/.test(onlyReset) && !/\| Type \| Current mode/.test(onlyReset), "a project-wide reset alone prints no empty table", onlyReset);
+
+      const mm = M.modes("Approval mode: Every phase\nAutonomy: Bug fix=Autonomous, Operations = Key gates, approved by the user on 2026-11-02\n");
+      ok(mm.base === "Every phase" && mm.byType["bug fix"] === "Autonomous" && mm.byType.operations === "Key gates" && mm.approved === "2026-11-02", "the Approval mode and Autonomy lines are read", JSON.stringify(mm));
+      const report = M.renderMetrics({ today: "2026-11-30", cards: {}, sprints: {}, releases: shippedAll, incidents: [], statusText: head() + iterTable(bugIts.slice(0, 5)) + apprTable([1, 2, 3, 4, 5].map((n) => a3(n))), bugList: [], runs: [], tracker: true });
+      ok(/## Autonomy evidence/.test(report) && /\| bug fix \| Key gates \| last 5 \(needs 5\) \| 5 of 5 \|/.test(report) && /5 chat, 0 ClickUp/.test(report), "the report shows the autonomy evidence table", report);
+    }
+
     // The command, with no tracker set up
     const mp = makeProject();
     writeFileSync(join(mp, "docs", "project-status.md"), status);
