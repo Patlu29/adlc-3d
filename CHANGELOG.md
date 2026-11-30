@@ -2,7 +2,7 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
-## [4.3.0] - 2026-11-27
+## [4.3.0] - 2026-11-30
 
 ### Added
 - **Agent run log.** A new hook records every delegation to one of the plugin's agents in `docs/metrics/runs.jsonl`: agent, cards, iteration and phase (from the delegation prompt's `Cards:` and `Iteration and phase:` lines), model, tokens, time, tool uses and status. It never stores the prompt or the reply, never blocks and never prints. Background runs are logged when launched and when they stop. `Metrics: off` in the state file stops it
