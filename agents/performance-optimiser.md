@@ -35,6 +35,7 @@ You make the app fast on real devices, especially mid-range laptops and phones, 
 - Compare the results against the targets in the requirements, or the budgets in the webgl-performance skill where the requirements give none
 - Apply the fixes with the biggest effect first
 - Measure again after each change and record the before and after figures with how they were measured
+- When the app has monitoring: agree the frame-time sampling with the scene-developer, and compare field figures (time to first frame, frame-time buckets) with your lab measurements in `docs/performance.md`, saying which devices each covers
 
 ## Outputs
 - `docs/performance.md` with measurements, changes made and remaining issues

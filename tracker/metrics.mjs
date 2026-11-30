@@ -115,6 +115,23 @@ export function dora({ releases, cards, incidents }) {
     .filter((i) => i.detected != null && i.mitigated != null && i.mitigated >= i.detected)
     .map((i) => ({ id: i.id, hours: round1((i.mitigated - i.detected) / HOUR_MS) }));
   result.restore = { incidents: restore, ...summary(restore.map((r) => r.hours)) };
+
+  // Time to detect: first evidence of impact (Started) to Detected, in hours. Only full date-and-time
+  // values count; both are written in the same time zone, as the incident command asks.
+  const full = (text) => /^\s*\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}/.test(String(text || ""));
+  const detect = (incidents || [])
+    .filter((i) => full(i.started) && full(i.detected))
+    .map((i) => ({ started: stamp(i.started), detected: stamp(i.detected) }))
+    .filter((i) => i.started != null && i.detected != null && i.detected >= i.started)
+    .map((i) => round1((i.detected - i.started) / HOUR_MS));
+  result.detect = summary(detect);
+  // Who found it. Files from before 4.5 say "reported by the user" on the Detected line.
+  result.detectedBy = {};
+  for (const i of incidents || []) {
+    const raw = String(i.detectedBy || "").toLowerCase();
+    const by = /synthetic/.test(raw) ? "synthetic check" : /monitor/.test(raw) ? "monitoring" : /user/.test(raw) || (!raw && /reported by the user/i.test(i.detected || "")) ? "user" : raw ? "other" : "not recorded";
+    result.detectedBy[by] = (result.detectedBy[by] || 0) + 1;
+  }
   result.openIncidents = (incidents || []).filter((i) => !/^resolved/i.test(i.status || "")).map((i) => `${i.id} ${i.severity || ""}`.trim());
   return result;
 }
@@ -433,6 +450,9 @@ export function renderMetrics({ today, cards, sprints, releases, incidents, stat
     );
   }
   lines.push(`- **Time to restore** (Detected to Mitigated, hours): ${d.restore.n ? `${stat(d.restore, " h")}` : "no incident with both times recorded"}`);
+  lines.push(`- **Time to detect** (first evidence of impact to Detected, hours): ${d.detect.n ? stat(d.detect, " h") : "no incident with both times recorded"}`);
+  const found = Object.entries(d.detectedBy);
+  if (found.length) lines.push(`- **Found by:** ${found.map(([k, v]) => `${v} ${k}`).join(", ")}. Incidents found by monitoring or the synthetic check before a user reported them show the monitoring is working`);
   lines.push(`- **Incidents not resolved:** ${d.openIncidents.join(", ") || "none"}`, "");
 
   lines.push("## Quality", "", "Source: the Approvals table in docs/project-status.md and docs/qa-report.md.", "");

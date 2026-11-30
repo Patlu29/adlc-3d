@@ -835,6 +835,18 @@ try {
     ] });
     ok(JSON.stringify(dt.failedReleases) === '["1.0.0"]' && dt.unmatched.length === 1 && /INC-4/.test(dt.unmatched[0]), "free text after the version is attributed; text with no shipped version is listed", JSON.stringify(dt));
     ok(dt.restore.median === 2.5, "12-hour times are read", JSON.stringify(dt.restore));
+    const dd = M.dora({ releases, cards, incidents: [
+      { id: "INC-20", started: "2026-10-11 08:00", detected: "2026-10-11 09:30", detectedBy: "synthetic check" },
+      { id: "INC-21", started: "", detected: "2026-10-12 10:00 AEDT, reported by the user" },
+      { id: "INC-22", started: "2026-10-13 10:00", detected: "2026-10-13 10:30", detectedBy: "Monitoring (error alert)" },
+      { id: "INC-23", detected: "2026-10-14" },
+      { id: "INC-24", started: "2026-10-15", detected: "2026-10-15 09:00", detectedBy: "QA" },
+      { id: "INC-25", started: "between 09:17 and 10:17", detected: "2026-10-16 11:00" },
+    ] });
+    ok(dd.detect.n === 2 && dd.detect.median === 0.5 && dd.detect.p85 === 1.5, "time to detect counts only full date-and-time values, from Started to Detected", JSON.stringify(dd.detect));
+    ok(JSON.stringify(dd.detectedBy) === '{"synthetic check":1,"user":1,"monitoring":1,"not recorded":2,"other":1}', "who found each incident is counted, reading pre-4.5 files, with other values kept apart", JSON.stringify(dd.detectedBy));
+    const parsedInc = (await import("../tracker/cards.mjs")).parseIncident("# INC-5: Blank page\n\nSeverity: sev1\nStatus: open\nStarted: 2026-11-25 13:40 AEDT\nDetected: 2026-11-25 14:05 AEDT\nDetected by: synthetic check\n");
+    ok(parsedInc.started.startsWith("2026-11-25 13:40") && parsedInc.detected.startsWith("2026-11-25 14:05") && parsedInc.detectedBy === "synthetic check", "Started, Detected and Detected by are read separately", JSON.stringify(parsedInc));
     const many = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`1.${n}.0`, { version: `1.${n}.0`, cards: [], shipped: `2026-10-${String(n * 5).padStart(2, "0")}` }]));
     const d5 = M.dora({ releases: many, cards: {}, incidents: [{ id: "INC-9", introducedIn: "1.2.0" }] });
     ok(d5.ratesShown && d5.changeFailureRate === 20 && d5.perThirtyDays === 6, "from five releases, rates are shown", JSON.stringify(d5));

@@ -10,6 +10,7 @@ skills:
   - code-rules
   - ci-cd-pipeline
   - static-hosting
+  - monitoring
 ---
 
 You are the DevOps Engineer on a team building a 3D web application.
@@ -38,6 +39,7 @@ You make the app build, test and deploy automatically and reliably.
 - Add the security job, licence check, SBOM, Dependabot and code scanning described in the ci-cd-pipeline skill, and the security headers in the static-hosting skill
 - Document every environment variable and secret the pipeline needs, without their values, and the repository settings the user must turn on (branch protection, secret scanning and push protection)
 - Add an entry to `CHANGELOG.md` for each release, headed with the release version from the state file: the date, and what was added, changed and fixed, taken from the requirements, the QA report and the release notes draft in your task prompt, not from memory. List accepted known issues
+- When the app has monitoring, as the monitoring skill describes: write `## Monitoring` in `docs/deployment.md`, build the synthetic check workflow (a read-only check job, and an alert job with `if: always()`, only `issues: write` and `actions: read`, alerting after two failures with a fixed message and closing on recovery), move hidden source maps out of `dist/` in the build job and upload them only in the production deploy job, and add the provider's ingest host to `connect-src`
 
 ## Outputs
 - `.github/workflows/`

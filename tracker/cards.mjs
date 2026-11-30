@@ -148,7 +148,9 @@ export function parseIncident(text) {
     status: field("Status"),
     release: field("Release"),
     introducedIn: field("Introduced in"),
+    started: field("Started"),
     detected: field("Detected"),
+    detectedBy: field("Detected by"),
     mitigated: field("Mitigated"),
     resolved: field("Resolved"),
   };

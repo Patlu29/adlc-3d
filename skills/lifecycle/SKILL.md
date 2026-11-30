@@ -37,6 +37,8 @@ The ADLC is a software development life cycle run by a team of agents and steere
 
 A phase that an iteration does not need is recorded as **Skipped** with the reason. It is never left blank.
 
+**Monitoring.** A deployed app is watched in production as the monitoring skill describes: service-level objectives are written in Plan, the provider (or none, leaving only the synthetic check) is decided at A2 because it sends visitors' data to a third party, the devops-engineer sets up the `## Monitoring` section and the synthetic check in 6a, the qa-engineer checks in 6b that the deployed site reports, and in phase 7 the Tech Lead records each objective against its target since the release, asking the user for figures only they can see. An alert from the synthetic check is an issue labelled `alert`; `/adlc-3d:incident` turns it into an incident.
+
 The security-engineer runs when the iteration touches authentication, uploads or other user data, the content security policy or headers, a new dependency, a new third-party host or a new data flow, and always on a new application. Otherwise record it as Skipped with the reason.
 
 ## Release and deploy

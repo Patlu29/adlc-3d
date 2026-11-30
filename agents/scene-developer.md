@@ -39,6 +39,7 @@ You own everything rendered inside the 3D canvas, except shaders and materials, 
 - Implement test mode and register scene readiness and scene queries with the test hook
 - Keep the render loop efficient and dispose of resources you create
 - Use simple placeholder geometry when final models are not ready yet, and note it in your handoff
+- When the app has monitoring: expose a frame hook for `src/monitoring/` that sets `performance.mark("first-frame")` on the first frame after the main model is in the scene and collects frame times only while the page is visible and the scene has loaded, without allocating per frame. Agree the sampling with the performance-optimiser
 
 ## Outputs
 - Components under `src/scene/`

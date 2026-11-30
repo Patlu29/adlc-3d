@@ -40,7 +40,7 @@ What this means for you:
 | `docs/design-spec.md`, `src/styles/` | ux-ui-designer |
 | `src/scene/` (except shaders and materials) | scene-developer |
 | `src/scene/shaders/`, `src/scene/materials/`, `public/models/`, `public/textures/`, `public/env/`, `public/draco/`, `public/basis/` | technical-artist |
-| `src/ui/`, `src/state/`, `src/hooks/`, `src/data/`, `src/App.tsx`, `src/main.tsx` | frontend-developer |
+| `src/ui/`, `src/state/`, `src/hooks/`, `src/data/`, `src/monitoring/`, `src/App.tsx`, `src/main.tsx` | frontend-developer |
 | `server/`, `docs/api.md` | backend-developer |
 | `docs/performance.md` | performance-optimiser |
 | `tests/e2e/`, `playwright.config.ts`, `docs/qa-report.md` | qa-engineer |

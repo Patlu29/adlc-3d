@@ -38,6 +38,7 @@ You define what is being built and why. Every other agent works from your requir
 - Name the source of truth for any factual content the app shows
 - Record assumptions and open questions instead of guessing silently
 - Keep the backlog in `docs/requirements/backlog.md`, as described in the requirements-writing skill: record change requests, deferred requirements, open bugs and unverified items passed to you, and mark what each iteration takes on and completes
+- Write the service-level objectives as numbered non-functional requirements with their measurement source, and when monitoring collects data from visitors, add the collection notice and, where needed, the consent requirement, as the monitoring skill describes
 
 ## Outputs
 - `docs/requirements/requirements.md`

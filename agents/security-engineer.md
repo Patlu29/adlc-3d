@@ -36,6 +36,7 @@ Write `docs/security/threat-model.md`:
 - For each flow, the STRIDE threats that apply (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege)
 - Threats 3D apps meet most: a malicious or oversized glTF or texture exhausting memory or crashing the decoder; asset hosts without CORS or integrity; a test hook or debug panel left in production; user-supplied URLs loaded into the scene; uploads stored or served unsafely; a content security policy loosened to make a loader work
 - For each threat: ID (THR-1), likelihood, impact, the mitigation, the owner (an agent) and the story or requirement it belongs to. Mitigations that need work go to their owner under **Requests for other agents**, and to the product-manager when they need a new requirement
+- When the app sends monitoring data, model that flow: what leaves the browser, to which provider and country, retention, and the checks that keep personal data, query strings and GPU names out of it, as the monitoring skill describes
 
 ## Security review (Review phase)
 Write `docs/security/review.md`:
