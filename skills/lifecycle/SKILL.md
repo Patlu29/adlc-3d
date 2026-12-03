@@ -85,7 +85,7 @@ There are two kinds of gate.
 | Approve with changes | The owning agent makes the changes, the gate checks re-run, and work continues without asking again unless the changes alter scope |
 | Reject | The phase re-runs with the user's reasons quoted to the owning agent |
 
-The user gives the decision in chat. If the user has switched ClickUp approvals on, a named approver may also give Approve or Reject on the iteration card (UAT on the release card), as the card-tracking skill describes; approval with changes, a stale or conflicting decision, and anything outside A1, A2, A3 and UAT always come back to the user in chat.
+The user gives the decision in chat. If the user has switched approvals on cards on (ClickUp or GitHub), a named approver may also give Approve or Reject on the iteration card (UAT on the release card), as the card-tracking skill describes; approval with changes, a stale or conflicting decision, and anything outside A1, A2, A3 and UAT always come back to the user in chat.
 
 Each approval summary contains: what was produced, what was verified and how, what is not verified, the open questions with a recommendation for each, and the decision being asked for.
 
@@ -154,7 +154,7 @@ Branch: feat/CU-86abc12-share-view-link
 Base: main at 4f2c9a1
 Sprint: 2, "Share the current view", 2026-11-11 to 2026-11-22, capacity 13 pts
 Notify: slack, approved by the user on 2026-11-02
-ClickUp approvals: on (approvers alex, sam), approved by the user on 2026-11-02
+Card approvals: on (approvers alex, sam), approved by the user on 2026-11-02
 Autonomy: Bug fix=Autonomous, approved by the user on 2026-11-02
 Release: 1.3.0 (awaiting merge and deploy)
 
@@ -264,7 +264,7 @@ Done means: <the exit criteria this task serves, the checks that must pass and t
 
 The plugin's run log hook records every delegation to one of this plugin's agents in `docs/metrics/runs.jsonl`: the agent, the cards, iteration and phase from the delegation prompt, the model, tokens, time and tool uses as Claude Code reports them. It never records the prompt or the reply. Nothing needs to be done to keep it; `Metrics: off` in the state file stops it.
 
-In phase 7, run `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" metrics`, which needs no tracker, and add three lines from `docs/metrics/report.md` to the retrospective: cycle time, gate decisions approved at the first answer, and agent runs and tokens for this iteration. If the Autonomy evidence table suggests a change for this iteration's type, put it to the user as described under Earned autonomy. Report what the figures say and how many items they rest on; do not draw a trend from fewer than five releases or iterations. The architect's scaffold adds `docs/metrics/runs.jsonl merge=union` to `.gitattributes`, so parallel branches do not conflict on the log. When an incident's postmortem finds the release that caused it, record it as `Introduced in:` in the incident file; the change failure rate uses that line.
+In phase 7, run `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" metrics --html`, which needs no tracker and also writes the dashboard page `docs/metrics/dashboard.html`, and add three lines from `docs/metrics/report.md` to the retrospective: cycle time, gate decisions approved at the first answer, and agent runs and tokens for this iteration. If the Autonomy evidence table suggests a change for this iteration's type, put it to the user as described under Earned autonomy. Report what the figures say and how many items they rest on; do not draw a trend from fewer than five releases or iterations. The architect's scaffold adds `docs/metrics/runs.jsonl merge=union` to `.gitattributes`, so parallel branches do not conflict on the log. When an incident's postmortem finds the release that caused it, record it as `Introduced in:` in the incident file; the change failure rate uses that line.
 
 ## The check after every delegation
 

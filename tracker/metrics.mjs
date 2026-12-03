@@ -52,6 +52,7 @@ export function flow(cards) {
     rows.push({
       id,
       kind: entry.kind,
+      finishedAt: finished,
       cycleDays: started != null && finished >= started ? (finished - started) / DAY_MS : null,
       leadDays: recorded != null && finished >= recorded ? (finished - recorded) / DAY_MS : null,
     });
@@ -61,7 +62,7 @@ export function flow(cards) {
     const of = rows.filter((r) => r.kind === kind);
     if (of.length) byKind[kind] = { cycle: summary(of.map((r) => r.cycleDays)), lead: summary(of.map((r) => r.leadDays)) };
   }
-  return { finished: rows.length, cycle: summary(rows.map((r) => r.cycleDays)), lead: summary(rows.map((r) => r.leadDays)), byKind };
+  return { finished: rows.length, rows, cycle: summary(rows.map((r) => r.cycleDays)), lead: summary(rows.map((r) => r.leadDays)), byKind };
 }
 
 // "2026-11-25 14:05 AEDT" -> minutes on a common clock. Both times in an incident file are written

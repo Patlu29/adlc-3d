@@ -29,8 +29,8 @@ These read-only commands are allowed, because they change nothing:
 
 - With ClickUp or GitHub as the tracker: `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" board --remote`, to report cards that people moved, deleted or created there. If it exits with 2, 3 or 4, report that the tracker could not be read (the output says why) and carry on
 - With a `Sprint:` line: `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" sprint report --print`, for points completed against committed and the burndown
-- `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" metrics --print`, for cycle time, releases and agent runs. It needs no tracker and writes nothing with `--print`
-- With ClickUp approvals on and a gate waiting: `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" gate status --gate <A1, A2 or A3>`. Exit 5 means pending
+- `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" metrics --print`, for cycle time, releases and agent runs. It needs no tracker and writes nothing with `--print`. Mention `docs/metrics/dashboard.html` if it exists
+- With approvals on cards on (`Card approvals:` or the older `ClickUp approvals:` line) and a gate waiting: `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" gate status --gate <A1, A2 or A3>`. Exit 5 means pending
 - With a branch in the state file: `git status --short`, and `gh pr view <branch> --json state,mergedAt` if `gh` is installed, to report whether the pull request is open or merged. Never push, fetch into the working tree or change branches
 
 The card-tracking and git-flow skills (`adlc-3d:card-tracking`, `adlc-3d:git-flow`) explain what you find; load them if you need to.
