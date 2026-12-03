@@ -21,6 +21,7 @@ Only the Tech Lead runs it, and only the command writes `docs/tracker/`. Never e
 | Provider | Cards live in | Needs |
 |---|---|---|
 | `clickup` | A ClickUp List chosen by the user | The List ID, and `CLICKUP_API_TOKEN` set in the user's own shell |
+| `github` | Issues in one GitHub repository, on a Projects board chosen by the user | The repository and project number, and GitHub CLI (`gh`) signed in by the user with the `repo` and `project` scopes |
 | `local` | `docs/tracker/board.md` in the repository | Nothing |
 | none | Not tracked; the lifecycle works as before | Nothing |
 
@@ -30,7 +31,7 @@ A state file with no `Tracker:` line means none. Projects started before cards e
 
 Sending project content to ClickUp publishes it to everyone who can see that List, so the user decides it, once, at preflight:
 
-1. Ask which tracker to use: ClickUp, a local board in the repository, or none.
+1. Ask which tracker to use: ClickUp, GitHub Projects, a local board in the repository, or none. For GitHub, follow **GitHub Projects** below instead of steps 2 to 5.
 2. For ClickUp, ask for the List ID (the number in the List's URL) and which content mode to use:
    - `full`: titles, story text, acceptance criteria, bug details and evidence notes
    - `minimal`: titles and IDs, the stories a bug breaks, and short notes. Story text, criteria wording and files stay in the repository
@@ -41,6 +42,26 @@ Sending project content to ClickUp publishes it to everyone who can see that Lis
 7. Record the choice in the state file: `Tracker: clickup (List <id>, content <mode>), approved by the user on <date>`.
 
 The user can change the mode or stop tracking at any time; record it under **Decisions**.
+
+### GitHub Projects
+
+Cards are issues titled `[ID] title` in one repository, on a Projects (v2) board whose single-select **Status** field holds the card state. Everything goes through the user's own `gh` login, so the tracker never sees a GitHub token.
+
+1. Ask for the repository (`owner/name`), the project's number (in its URL, `.../projects/<n>`), the project's owner if it is not the repository's owner, and the content mode. In a public repository every card, note and comment is public: recommend a private repository, or content `minimal`.
+2. Ask the user to install GitHub CLI and, in their own terminal, run `gh auth login`, then `gh auth refresh -s project` for the project scope. Never ask for a token, and never run `gh auth` commands yourself (the Bash guard blocks them). For questions about GitHub plans or pricing, refer the user to the Sales team.
+3. Run `init --provider github --repo <owner/name> --project-number <n> [--owner <user or org>] --content <mode>`. It records the gh login it was set up with; if gh is later switched to another account, every write stops until the user switches back.
+4. Read what `check` prints: the Status mapping (backlog and done must map to options), whether a Number field named **Points** exists for story points, and any project **workflows** that move cards on their own (such as "Item closed" or "Pull request merged"). Ask the user to turn those off, or `board --remote` will report the drift. Run `check --write` once the mapping is right.
+5. Run `push --dry-run`, show a sample, and push only after the user agrees, as for ClickUp.
+6. Record it: `Tracker: github (<owner/name>, project <n>, content <mode>), approved by the user on <date>`.
+
+What differs from ClickUp:
+
+- The card key is `#<number>`. Agent tasks are sub-issues of their story, and their text says `Part of #<n>`. Moving a card to done closes its issue; moving it back reopens it
+- Tags are labels, created on first use. Sprint and release membership are the labels `sprint-<n>` and `release-<version>`; due dates and priority are not set on GitHub (severity stays in the card text)
+- Only issues opened by the tracker's own login are adopted by name, so an issue someone else opened with a card's name is never taken over
+- Approvals on cards are ClickUp only for now: with GitHub, every gate is decided in chat
+- `board --remote` compares issue state and the board's Status with the lifecycle record
+- The Bash guard blocks issue and project writes around the tracker, and new gh aliases, but it cannot see aliases the user set up earlier. If the user has gh aliases that write issues, mention that they bypass the guard
 
 ## Card model
 
@@ -54,7 +75,7 @@ The user can change the mode or stop tracking at any time; record it under **Dec
 | Release | `REL-1.3.0` | Created by `release start` | A Milestone card if the workspace has that task type, otherwise a task tagged `adlc-release`; the cards in the release are tagged `release-1.3.0` |
 | Incident | `INC-3` | `docs/incidents/INC-3.md`, through `push` | Tagged `adlc-incident`; priority from severity: sev1 urgent, sev2 high, sev3 normal, sev4 low |
 
-Card names start with the ID in brackets, `[US-3] Rotate the model`. That is how the command finds a card it created, so never rename a card without its ID. The card key (`CU-86abc12`, or the workspace's custom ID) is what goes into branch names and commits; it is in `docs/tracker/remote.json` and on the board.
+Card names start with the ID in brackets, `[US-3] Rotate the model`. That is how the command finds a card it created, so never rename a card without its ID. The card key (`CU-86abc12` or the workspace's custom ID in ClickUp, `#42` on GitHub) is what goes into branch names and commits; it is in `docs/tracker/remote.json` and on the board.
 
 ## States and phases
 

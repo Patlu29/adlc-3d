@@ -138,6 +138,18 @@ A personal token acts with all of your rights in ClickUp, so consider a dedicate
 
 **If ClickUp is unavailable**, the operation is queued in `docs/tracker/remote.json` and retried by the next tracker command. The tracker never holds up a phase. If someone edits a card in ClickUp, the next push leaves it alone and asks you.
 
+**GitHub Projects instead (from 4.6.0).** Choose GitHub and give the repository and the project's number. Cards become issues titled `[US-3] ...` on the project board, with the card state in its Status field, story points in a Number field named Points if you add one, sprints and releases as labels, and agent tasks as sub-issues. Everything goes through your own GitHub CLI login, so no token is handled: install `gh`, then run these yourself:
+
+```bash
+gh auth login
+```
+
+```bash
+gh auth refresh -s project
+```
+
+In a public repository every card is public, so prefer a private one or `minimal` mode. Turn off project workflows that move cards on their own (such as "Item closed"); `check` lists them. With GitHub, every approval is given in chat, and commits say `Refs #42`, never `Closes #42`.
+
 Prefer to keep everything in the repository? Choose the local board: the same cards and states, in `docs/tracker/board.md`.
 
 ## Sprints, notifications and approvals
@@ -229,7 +241,7 @@ skills/           one folder per skill; build, change, incident and status are t
                   and lifecycle is the rulebook they load
 hooks/            hooks.json, the guard, review and run log hooks, and their shared ownership map and secret patterns
 tracker/          the tracker command: ClickUp client, document parser, card registry, board, sprints and metrics
-scripts/          validate-plugin.mjs, test-hooks.mjs and test-tracker.mjs
+scripts/          validate-plugin.mjs, test-hooks.mjs, test-tracker.mjs and test-github.mjs
 evals/            behaviour eval cases for claude plugin eval, with a shared fixture project
 ```
 
@@ -245,6 +257,10 @@ node scripts/test-hooks.mjs
 
 ```bash
 node scripts/test-tracker.mjs
+```
+
+```bash
+node scripts/test-github.mjs
 ```
 
 The tracker tests run the command against a mock of the ClickUp API, so they need no ClickUp account.

@@ -22,3 +22,4 @@ jobs:
       - run: node scripts/validate-plugin.mjs
       - run: node scripts/test-hooks.mjs
       - run: node scripts/test-tracker.mjs
+      - run: node scripts/test-github.mjs

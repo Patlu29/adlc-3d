@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { SECRET_ENV, findSecret } from "../hooks/lib.mjs";
 import { STATES, hashRendered, idFromName, initialState, parseBacklog, parseBugs, parseIncident, parseStories, readiness, renderCard } from "./cards.mjs";
 import { TrackerError, createClient } from "./clickup.mjs";
+import { createGitHubClient, runGh } from "./github.mjs";
 import { createHash } from "node:crypto";
 import { CHANNELS, sendNotifications } from "./notify.mjs";
 import { COMPLETED, isDate, localDate, renderSprintReport, velocity } from "./sprints.mjs";
@@ -27,14 +28,15 @@ const MINIMAL_NOTE_LIMIT = 280;
 const USAGE = `adlc-3d tracker
 
   init --provider clickup --list <list id> [--content full|minimal] [--force]
+  init --provider github --repo <owner/name> --project-number <n> [--owner <user or org>] [--content full|minimal] [--force]
   init --provider local
-  check [--write]                     ClickUp: token, List access, status mapping
+  check [--write]                     ClickUp or GitHub: access, status mapping
   push [--dry-run] [--force]          Create or update cards from the documents (never changes status)
   move <ID...> --state <state> [--note <text>]
   task --stories <US-1,US-2> --agent <agent> [--state <state>]
   comment <ID> (--text <text> | --file <path>)
   criteria <ID> [--pass AC-1,AC-2] [--fail AC-3] [--untested AC-4]
-  board [--remote]                    Print the board; --remote compares with ClickUp, read only
+  board [--remote]                    Print the board; --remote compares with ClickUp or GitHub, read only
   ready [--stories <US-1,US-2>]       Definition of Ready check for the stories (no tracker needed)
   config [--content full|minimal] [--notify slack,teams|none] [--clickup-approvals on|off]
   notify --event approval|blocked|released|closed|incident --text <text> [--link <https URL>]
@@ -106,6 +108,27 @@ function clientFor(ctx) {
   if (!ctx.client)
     ctx.client = createClient({ token: process.env.CLICKUP_API_TOKEN, baseUrl: process.env.CLICKUP_API_URL });
   return ctx.client;
+}
+
+// ClickUp and GitHub keep cards remotely; the local provider keeps them only in docs/tracker/.
+const isRemote = (ctx) => ["clickup", "github"].includes(ctx.config?.provider);
+const trackerName = (ctx) => ({ clickup: "ClickUp", github: "GitHub" })[ctx.config?.provider] || "The tracker";
+
+function ghFor(ctx) {
+  if (!ctx.gh)
+    ctx.gh = createGitHubClient({ repo: ctx.config.repo, projectOwner: ctx.config.projectOwner, projectNumber: ctx.config.project, run: ctx.deps?.ghRun || runGh, sleep: ctx.deps?.sleep });
+  return ctx.gh;
+}
+
+// The tracker posts as whoever gh is signed in as. If that is not the login it was set up with
+// (another account switched in with gh auth switch), stop rather than write as someone else.
+async function githubOwnerCheck(ctx) {
+  if (ctx.ownerChecked) return;
+  if (!ctx.config.ownerId) throw new TrackerError("auth", "the tracker has no recorded GitHub login yet. Run check once the user's gh login is set up");
+  const me = await ghFor(ctx).whoami();
+  if (me.id !== String(ctx.config.ownerId))
+    throw new TrackerError("auth", `gh is signed in as ${me.login}, but this tracker was set up as ${ctx.config.ownerLogin}. Switch back with gh auth switch in your own terminal`);
+  ctx.ownerChecked = true;
 }
 
 function readIncidents(root) {
@@ -206,8 +229,169 @@ async function withoutPointsIfRejected(ctx, body, send) {
   }
 }
 
+const issueHash = (issue) => hashRendered({ name: issue.title, description: issue.body || "", priority: null });
+
 async function recordBaseline(ctx, entry) {
-  entry.remoteHash = remoteHash(await clientFor(ctx).getTask(entry.remoteId));
+  if (ctx.config.provider === "github") entry.remoteHash = issueHash(await ghFor(ctx).getIssue(entry.remoteId));
+  else entry.remoteHash = remoteHash(await clientFor(ctx).getTask(entry.remoteId));
+}
+
+// ---------- GitHub cards ----------
+
+// The project's ids, cached in config.json by check --write and fetched once if missing. Option and
+// field ids change when someone edits the Status options, so a refusal refetches them once.
+async function githubProject(ctx, { refresh = false } = {}) {
+  if (!refresh && ctx.config.github?.projectId) return ctx.config.github;
+  const project = await ghFor(ctx).getProject();
+  const fields = project.fields?.nodes || [];
+  const status = fields.find((f) => f?.name === "Status" && Array.isArray(f.options));
+  const points = fields.find((f) => f?.name === "Points" && f.dataType === "NUMBER");
+  ctx.config.github = {
+    projectId: project.id,
+    projectUrl: project.url,
+    statusFieldId: status?.id || null,
+    options: Object.fromEntries((status?.options || []).map((o) => [o.name, o.id])),
+    pointsFieldId: points?.id || null,
+  };
+  writeJsonAtomic(ctx.paths.config, ctx.config);
+  return ctx.config.github;
+}
+
+async function githubIndex(ctx) {
+  if (!ctx.index) {
+    // Only issues opened by the tracker's own login are adopted: in a public repository anyone could
+    // open "[US-1] ..." first.
+    const issues = await ghFor(ctx).listIssues(ctx.config.ownerLogin);
+    ctx.index = new Map();
+    for (const issue of issues) {
+      const id = idFromName(issue.title);
+      if (id && !ctx.index.has(id)) ctx.index.set(id, issue);
+    }
+  }
+  return ctx.index;
+}
+
+function adoptIssue(entry, issue) {
+  Object.assign(entry, { remoteId: String(issue.number), nodeId: issue.node_id, dbId: String(issue.id), key: `#${issue.number}`, url: issue.html_url || "", closed: issue.state === "closed" });
+}
+
+async function ensureLabels(ctx, labels) {
+  await githubOwnerCheck(ctx);
+  ctx.labelsReady ||= new Set();
+  for (const label of labels) {
+    if (ctx.labelsReady.has(label)) continue;
+    await ghFor(ctx).ensureLabel(label);
+    ctx.labelsReady.add(label);
+  }
+}
+
+// Sets the card's Status on the board and closes or reopens the issue to match.
+async function githubSetState(ctx, entry, target) {
+  await githubOwnerCheck(ctx);
+  const gh = ghFor(ctx);
+  let project = await githubProject(ctx);
+  if (!entry.itemId) {
+    entry.itemId = await gh.addToProject(project.projectId, entry.nodeId);
+    save(ctx);
+  }
+  const name = ctx.config.statusMap?.[target];
+  let mapped = false;
+  if (name && project.statusFieldId) {
+    let option = project.options?.[name];
+    if (!option) {
+      project = await githubProject(ctx, { refresh: true });
+      option = project.options?.[name];
+    }
+    if (option) {
+      try {
+        await gh.setSingleSelect(project.projectId, entry.itemId, project.statusFieldId, option);
+      } catch (error) {
+        if (!(error instanceof TrackerError) || error.kind !== "request") throw error;
+        project = await githubProject(ctx, { refresh: true });
+        if (!project.options?.[name]) throw error;
+        await gh.setSingleSelect(project.projectId, entry.itemId, project.statusFieldId, project.options[name]);
+      }
+      mapped = true;
+    }
+  }
+  // The issue's open or closed state follows done, from what GitHub was last known to have.
+  if (target === "done" && !entry.closed) {
+    await gh.updateIssue(entry.remoteId, { state: "closed", state_reason: "completed" });
+    entry.closed = true;
+  } else if (target !== "done" && entry.closed) {
+    await gh.updateIssue(entry.remoteId, { state: "open" });
+    entry.closed = false;
+  }
+  // Only now is the board known to show this state; until then the next sync tries again.
+  entry.placedState = target;
+  save(ctx);
+  return mapped;
+}
+
+// Puts a card on the board and sets its fields. Re-entrant: an issue created but not yet added to
+// the project (a crash or an outage in between) is finished by the next sync.
+async function githubPlace(ctx, entry, { points, parentEntry, card }) {
+  const gh = ghFor(ctx);
+  let did = false;
+  if (entry.placedState !== entry.state) {
+    await githubSetState(ctx, entry, entry.state);
+    did = true;
+  }
+  const project = await githubProject(ctx);
+  if (project.pointsFieldId && (entry.placedPoints ?? null) !== (points ?? null)) {
+    if (points == null) await gh.clearField(project.projectId, entry.itemId, project.pointsFieldId);
+    else await gh.setNumber(project.projectId, entry.itemId, project.pointsFieldId, points);
+    entry.placedPoints = points ?? null;
+    did = true;
+  }
+  if (card.kind === "task" && parentEntry?.remoteId && !entry.subIssueOf) {
+    await gh.addSubIssue(parentEntry.remoteId, entry.dbId);
+    entry.subIssueOf = parentEntry.remoteId;
+    did = true;
+  }
+  if (did) save(ctx);
+  return did;
+}
+
+async function githubSync(ctx, card, entry, rendered, hash, { force, parentEntry }) {
+  const gh = ghFor(ctx);
+  await githubOwnerCheck(ctx);
+  // The parent link is always in the body, so it never changes between pushes.
+  const body = rendered.description + (card.kind === "task" && parentEntry?.remoteId ? `\n\nPart of #${parentEntry.remoteId}` : "");
+  if (entry.remoteId && entry.hash && !entry.remoteHash) await recordBaseline(ctx, entry);
+  let outcome;
+  if (!entry.remoteId) {
+    const found = (await githubIndex(ctx)).get(card.id);
+    if (found) {
+      adoptIssue(entry, found);
+      save(ctx);
+      if (found.title !== rendered.name || (found.body || "") !== body) await gh.updateIssue(entry.remoteId, { title: rendered.name, body });
+      outcome = "adopted";
+    } else {
+      await ensureLabels(ctx, rendered.tags);
+      const issue = await gh.createIssue({ title: rendered.name, body, labels: rendered.tags });
+      adoptIssue(entry, issue);
+      save(ctx);
+      outcome = "created";
+    }
+  } else if (entry.hash !== hash) {
+    const current = await gh.getIssue(entry.remoteId);
+    if (!force && entry.remoteHash && issueHash(current) !== entry.remoteHash) {
+      say(`  ${card.id}: someone edited the issue on GitHub since the last push, so it was left as is. Check it, then push with --force to overwrite.`);
+      return "conflict";
+    }
+    await gh.updateIssue(entry.remoteId, { title: rendered.name, body });
+    outcome = "updated";
+  } else {
+    outcome = "unchanged";
+  }
+  const placed = await githubPlace(ctx, entry, { points: rendered.points, parentEntry, card });
+  if (outcome === "unchanged") return placed ? "updated" : "unchanged";
+  entry.hash = hash;
+  entry.points = rendered.points;
+  await recordBaseline(ctx, entry);
+  save(ctx);
+  return outcome;
 }
 
 // Creates or updates one card. Returns "created", "updated", "adopted", "unchanged", "conflict" or "refused".
@@ -233,6 +417,8 @@ async function syncCard(ctx, card, { force = false, parentEntry = null, parentTi
     Object.assign(entry, { key: card.id, hash, points: rendered.points });
     return outcome;
   }
+
+  if (config.provider === "github") return githubSync(ctx, card, entry, rendered, hash, { force, parentEntry });
 
   const client = clientFor(ctx);
   // A baseline lost to a failed read after our last write is taken now, before any overwrite.
@@ -337,12 +523,17 @@ async function postNote(ctx, entry, id, text) {
     entry.lastNote = text.slice(0, 500);
     return;
   }
+  if (ctx.config.provider === "github") {
+    await githubOwnerCheck(ctx);
+    rememberComment(ctx, await ghFor(ctx).addComment(entry.remoteId, text));
+    return;
+  }
   rememberComment(ctx, await clientFor(ctx).addComment(entry.remoteId, text));
 }
 
 function entryFor(ctx, id) {
   const entry = ctx.state.cards[id];
-  if (!entry || (ctx.config.provider === "clickup" && !entry.remoteId))
+  if (!entry || (isRemote(ctx) && !entry.remoteId))
     throw new UsageError(`${id} has no card yet. Run push (or task) first`);
   return entry;
 }
@@ -358,7 +549,10 @@ async function cmdMove(ctx, { positional, flags }) {
   for (const [index, id] of positional.entries()) {
     const entry = ctx.state.cards[id];
     try {
-      if (ctx.config.provider === "clickup") {
+      if (ctx.config.provider === "github") {
+        await githubOwnerCheck(ctx);
+        if (!(await githubSetState(ctx, entry, target))) say(`  ${id}: no project Status is mapped to ${target}, so only the issue's open or closed state and the local record changed`);
+      } else if (ctx.config.provider === "clickup") {
         const status = ctx.config.statusMap?.[target];
         if (status) await clientFor(ctx).updateTask(entry.remoteId, { status });
         else say(`  ${id}: no ClickUp status is mapped to ${target}, so only the local record changed`);
@@ -466,6 +660,7 @@ async function cmdCheck(ctx, { flags }) {
     say("Local board: nothing to check. Cards live in docs/tracker/.");
     return EXIT.ok;
   }
+  if (config.provider === "github") return githubCheck(ctx, flags);
   const listData = await clientFor(ctx).getList(config.listId);
   const statuses = Array.isArray(listData.statuses) ? listData.statuses : [];
   say(`ClickUp List "${listData.name}" (${config.listId}) is reachable with this token.`);
@@ -495,26 +690,136 @@ async function cmdCheck(ctx, { flags }) {
   return EXIT.ok;
 }
 
+// Projects workflows that move cards on their own, behind the lifecycle's back.
+const MOVING_WORKFLOWS = /item closed|item reopened|pull request merged|auto-archive|code changes requested|code review approved|auto-close/i;
+
+async function githubCheck(ctx, flags) {
+  const config = ctx.config;
+  const gh = ghFor(ctx);
+  const me = await gh.whoami();
+  say(`gh is signed in to GitHub as ${me.login}.`);
+  // The first check records whose login the tracker writes as, before anything can stop it.
+  if (!config.ownerId) {
+    config.ownerId = me.id;
+    config.ownerLogin = me.login;
+    writeJsonAtomic(ctx.paths.config, config);
+  }
+  if (me.id !== String(config.ownerId)) {
+    say(`This tracker was set up as ${config.ownerLogin}. Switch back with gh auth switch in your own terminal, or set the tracker up again with init --force.`);
+    return EXIT.user;
+  }
+  let problems = 0;
+  // Classic tokens list their scopes; a token that lists none is fine-grained or a GitHub App, and
+  // the calls below show what it can do.
+  if (me.scopes.length && !me.scopes.includes("project")) {
+    say("gh's login lacks the project scope. The user runs gh auth refresh -s project in their own terminal.");
+    problems += 1;
+  }
+  const repo = await gh.getRepo();
+  say(`Repository ${repo.full_name} (${repo.private ? "private" : "public"}) is reachable.`);
+  if (repo.permissions && !repo.permissions.push) {
+    say("This login cannot write to the repository's issues.");
+    problems += 1;
+  }
+  if (!repo.private) say("The repository is public: every card, comment and note is visible to anyone. Use content minimal, or a private repository.");
+  if (problems) return EXIT.user;
+  const project = await gh.getProject();
+  say(`Project "${project.title}" (${project.url}) is reachable.`);
+  const fields = project.fields?.nodes || [];
+  const status = fields.find((f) => f?.name === "Status" && Array.isArray(f.options));
+  if (!status) {
+    say("The project has no single-select field named Status. Add one in GitHub, then run check again.");
+    return EXIT.user;
+  }
+  const statuses = status.options.map((o, i) => ({ status: o.name, type: /^done$/i.test(o.name) ? "done" : i === 0 ? "open" : "custom" }));
+  say(`Status options: ${statuses.map((s) => s.status).join(", ")}`);
+  const points = fields.find((f) => f?.name === "Points" && f.dataType === "NUMBER");
+  say(points ? "Story points go to the Number field named Points." : "No Number field named Points, so story points stay in the issue text only.");
+  const moving = (project.workflows?.nodes || []).filter((w) => w.enabled && MOVING_WORKFLOWS.test(w.name)).map((w) => w.name);
+  if (moving.length)
+    say(`Warning: these project workflows move cards on their own, which the lifecycle record will not know about: ${moving.join(", ")}. Turn them off in the project's Workflows settings, or expect board --remote to report drift.`);
+  const available = new Set(statuses.map((s) => s.status.toLowerCase()));
+  const kept = Object.fromEntries(Object.entries(config.statusMap || {}).filter(([, v]) => v && available.has(String(v).toLowerCase())));
+  const current = { ...proposeStatusMap(statuses), ...kept, ...exactStatusMatches(statuses) };
+  let missing = 0;
+  say("\nCard state -> project Status");
+  for (const key of STATES) {
+    const value = current[key];
+    const ok = value && available.has(String(value).toLowerCase());
+    if (!ok) missing += key === "backlog" || key === "done" ? 1 : 0;
+    say(`  ${key.padEnd(18)} ${value ? `${value}${ok ? "" : " (NOT an option)"}` : "(none: moves update only the local record)"}`);
+  }
+  if (flags.write) {
+    config.statusMap = Object.fromEntries(Object.entries(current).filter(([, v]) => v && available.has(String(v).toLowerCase())));
+    await githubProject(ctx, { refresh: true });
+    writeJsonAtomic(ctx.paths.config, config);
+    say("\nStatus mapping and project ids saved to docs/tracker/config.json.");
+  }
+  if (missing) {
+    say("\nThe backlog and done states must map to Status options. Add them in the project, or edit statusMap in docs/tracker/config.json.");
+    return EXIT.user;
+  }
+  return EXIT.ok;
+}
+
 async function cmdInit(ctx, { flags }) {
   const provider = flags.provider;
-  if (!["clickup", "local"].includes(provider)) throw new UsageError("--provider must be clickup or local");
+  if (!["clickup", "github", "local"].includes(provider)) throw new UsageError("--provider must be clickup, github or local");
   if (ctx.config && !flags.force) throw new UsageError("a tracker is already set up here; pass --force to replace the config");
   if (provider === "clickup" && !/^\d+$/.test(flags.list || "")) throw new UsageError("ClickUp needs --list <numeric List ID>");
+  if (provider === "github" && (!/^[\w.-]+\/[\w.-]+$/.test(flags.repo || "") || !/^\d+$/.test(flags["project-number"] || "")))
+    throw new UsageError("GitHub needs --repo <owner/name> and --project-number <the project's number>");
   const content = flags.content || "full";
   if (!["full", "minimal"].includes(content)) throw new UsageError("--content must be full or minimal");
   // Keep the choices made since setup (notifications, approvals, approvers) when replacing the provider.
   const kept = ctx.config ? { notify: ctx.config.notify, clickupApprovals: ctx.config.clickupApprovals, approvers: ctx.config.approvers } : {};
-  ctx.config = { version: 1, ...kept, provider, content, ...(provider === "clickup" ? { listId: flags.list, statusMap: {} } : {}) };
+  const where = {
+    clickup: { listId: flags.list, statusMap: {} },
+    github: { repo: flags.repo, project: flags["project-number"], projectOwner: flags.owner || flags.repo?.split("/")[0], statusMap: {} },
+    local: {},
+  }[provider];
+  // ClickUp approvals stay with the ClickUp provider.
+  if (provider !== "clickup") delete kept.clickupApprovals;
+  ctx.config = { version: 1, ...kept, provider, content, ...where };
   writeJsonAtomic(ctx.paths.config, ctx.config);
-  say(`Tracker set up: ${provider}${provider === "clickup" ? ` (List ${flags.list})` : ""}, content ${content}.`);
+  const label = provider === "clickup" ? ` (List ${flags.list})` : provider === "github" ? ` (${flags.repo}, project ${flags["project-number"]})` : "";
+  say(`Tracker set up: ${provider}${label}, content ${content}.`);
   if (provider === "local") return EXIT.ok;
   return cmdCheck(ctx, { flags: { write: true } });
+}
+
+async function githubBoardDrift(ctx, state) {
+  const gh = ghFor(ctx);
+  const issues = await gh.listIssues(ctx.config.ownerLogin);
+  const project = await githubProject(ctx);
+  const items = (await gh.listProjectItems(project.projectId)).filter((i) => String(i.repo).toLowerCase() === ctx.config.repo.toLowerCase());
+  const issueBy = new Map(issues.map((i) => [String(i.number), i]));
+  const itemBy = new Map(items.map((i) => [String(i.number), i]));
+  const drift = [];
+  for (const [id, entry] of Object.entries(state.cards)) {
+    if (!entry.remoteId) continue;
+    const issue = issueBy.get(entry.remoteId);
+    const item = itemBy.get(entry.remoteId);
+    const expected = ctx.config.statusMap?.[entry.state];
+    if (!issue) drift.push(`${id}: issue #${entry.remoteId} not found (deleted, transferred or opened by someone else)`);
+    else if ((issue.state === "closed") !== (entry.state === "done")) drift.push(`${id}: the issue is ${issue.state}, the lifecycle has it ${entry.state}`);
+    if (issue && !item) drift.push(`${id}: #${entry.remoteId} is not on the project`);
+    else if (item && expected && String(item.status).toLowerCase() !== String(expected).toLowerCase())
+      drift.push(`${id}: the project shows "${item.status ?? "no status"}", the lifecycle expects "${expected}" (${entry.state})`);
+  }
+  for (const issue of issues) {
+    const id = idFromName(issue.title);
+    if (id && !state.cards[id]) drift.push(`${id}: #${issue.number} is on GitHub but not in docs/tracker/remote.json`);
+  }
+  say(drift.length ? `Differences with GitHub:\n${drift.map((d) => `- ${d}`).join("\n")}` : "GitHub matches the lifecycle record.");
+  return EXIT.ok;
 }
 
 async function cmdBoard(ctx, { flags }) {
   const config = requireConfig(ctx);
   const state = loadState(ctx.paths);
   say(renderBoard(state, config));
+  if (flags.remote && config.provider === "github") return githubBoardDrift(ctx, state);
   if (!flags.remote || config.provider !== "clickup") return EXIT.ok;
   const tasks = await clientFor(ctx).listTasks(config.listId);
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -683,9 +988,17 @@ function dueDate(end) {
 
 async function tagCard(ctx, sprint, id, add) {
   const entry = ctx.state.cards[id];
-  if (ctx.config.provider !== "clickup" || !entry?.remoteId) return;
-  const client = clientFor(ctx);
+  if (!isRemote(ctx) || !entry?.remoteId) return;
   const tag = `sprint-${sprint.number}`;
+  if (ctx.config.provider === "github") {
+    await githubOwnerCheck(ctx);
+    if (add) {
+      await ensureLabels(ctx, [tag]);
+      await ghFor(ctx).addLabels(entry.remoteId, [tag]);
+    } else await ghFor(ctx).removeLabel(entry.remoteId, tag);
+    return;
+  }
+  const client = clientFor(ctx);
   if (add) {
     await client.addTag(entry.remoteId, tag);
     await client.updateTask(entry.remoteId, { due_date: dueDate(sprint.end), due_date_time: false });
@@ -884,6 +1197,10 @@ async function releaseStart(ctx, flags) {
     if (release.tagged.includes(id)) continue;
     const entry = ctx.state.cards[id];
     if (ctx.config.provider === "clickup" && entry.remoteId) await clientFor(ctx).addTag(entry.remoteId, `release-${version}`);
+    if (ctx.config.provider === "github" && entry.remoteId) {
+      await ensureLabels(ctx, [`release-${version}`]);
+      await ghFor(ctx).addLabels(entry.remoteId, [`release-${version}`]);
+    }
     release.tagged.push(id);
     save(ctx);
   }
@@ -901,6 +1218,7 @@ async function releaseShip(ctx, flags) {
   const status = ctx.config.statusMap?.done;
   try {
     if (ctx.config.provider === "clickup" && status && entry.state !== "done") await clientFor(ctx).updateTask(entry.remoteId, { status });
+    if (ctx.config.provider === "github" && entry.placedState !== "done") await githubSetState(ctx, entry, "done");
   } catch (error) {
     // A queued replay keeps the real ship date.
     error.retryArgv = ["release", "ship", "--version", version, "--date", date];
@@ -1185,19 +1503,22 @@ async function runMutating(ctx, parsed, argv) {
     try {
       // Closing a sprint is local bookkeeping; it must not wait for, or be queued behind, ClickUp.
       const localOnly = parsed.command === "sprint" && ["close", "pause", "resume"].includes(parsed.positional[0]);
-      if (ctx.config.provider === "clickup" && !dryRun && !localOnly) await replayPending(ctx);
+      if (isRemote(ctx) && !dryRun && !localOnly) await replayPending(ctx);
       return await MUTATING[parsed.command](ctx, parsed);
     } catch (error) {
       if (!(error instanceof TrackerError) || error.kind === "request" || dryRun) throw error;
       if (NOT_QUEUED.has(parsed.command)) {
-        say(`ClickUp: ${error.message}. Not queued; run the command again when ClickUp is reachable.`);
+        say(`${trackerName(ctx)}: ${error.message}. Not queued; run the command again when it is reachable.`);
         return error.kind === "auth" ? EXIT.user : EXIT.queued;
       }
       queue(ctx, (!error.fromReplay && error.retryArgv) || withoutProject(argv), error);
+      const fix = ctx.config.provider === "github"
+        ? "Ask the user to fix gh's sign-in in their own terminal (gh auth login, or gh auth refresh -s project)"
+        : "Ask the user to set CLICKUP_API_TOKEN in their own shell (never in chat or a file)";
       say(
         error.kind === "auth"
-          ? `ClickUp: ${error.message}. The operation is queued. Ask the user to set CLICKUP_API_TOKEN in their own shell (never in chat or a file), then run any tracker command to retry.`
-          : `ClickUp: ${error.message}. The operation is queued and will be retried by the next tracker command. Do not block the lifecycle on it.`
+          ? `${trackerName(ctx)}: ${error.message}. The operation is queued. ${fix}, then run any tracker command to retry.`
+          : `${trackerName(ctx)}: ${error.message}. The operation is queued and will be retried by the next tracker command. Do not block the lifecycle on it.`
       );
       return error.kind === "auth" ? EXIT.user : EXIT.queued;
     } finally {
@@ -1211,7 +1532,9 @@ async function runMutating(ctx, parsed, argv) {
   }
 }
 
-export async function main(argv) {
+// deps.ghRun replaces the gh command in tests that import this module. Nothing in the environment
+// can replace it, so a stray variable cannot point the tracker somewhere else.
+export async function main(argv, deps = {}) {
   let parsed;
   try {
     parsed = parseArgs(argv);
@@ -1221,6 +1544,7 @@ export async function main(argv) {
     }
     if (parsed.command === "secrets") return cmdSecrets({ flags: parsed.flags, root: resolve(parsed.flags.project || process.cwd()) });
     const ctx = openProject(parsed.flags);
+    ctx.deps = deps;
     const sub = parsed.positional[0];
     if (parsed.command === "sprint" && sub === "report") return cmdSprintReport(ctx, parsed);
     if (parsed.command === "gate" && sub === "status") return await cmdGateStatus(ctx, parsed);
@@ -1245,7 +1569,7 @@ export async function main(argv) {
       return EXIT.user;
     }
     if (error instanceof TrackerError) {
-      say(`ClickUp: ${error.message}`);
+      say(`Tracker: ${error.message}`);
       return error.kind === "unavailable" ? EXIT.queued : EXIT.user;
     }
     say(`Error: ${error.message}`);

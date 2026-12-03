@@ -63,7 +63,7 @@ The code review is skipped only when an iteration changes no code, such as a doc
 
 Work is also tracked outside the repository, so the people around the project can follow it without reading `docs/`:
 
-- **Cards.** Each story, backlog item, bug and agent task is a card in ClickUp or on a local board, moved through card states as the phases run. The card-tracking skill has the setup, the user's consent, the states for each phase and the tracker command
+- **Cards.** Each story, backlog item, bug and agent task is a card in ClickUp, in GitHub Projects or on a local board, moved through card states as the phases run. The card-tracking skill has the setup, the user's consent, the states for each phase and the tracker command
 - **Branches.** Each iteration is one branch named after its main card, committed at each phase exit and offered to the user as one pull request at approval A3. The git-flow skill has the rules
 - **Sprints.** Each iteration is one sprint, planned in phase 1 from sized stories that meet the Definition of Ready, up to the team's capacity. The card-tracking skill has sprint planning, the burndown and velocity
 - **The repository decides.** A gate passes or fails on the evidence in the repository. A tracker that is down, a missing token or a card moved by hand never blocks a gate and never counts as evidence; record it and carry on. The one thing taken from the tracker is a gate decision by a named approver, when the user has switched ClickUp approvals on, under the rules in the card-tracking skill
@@ -188,7 +188,7 @@ Release: 1.3.0 (awaiting merge and deploy)
 
 The Iterations table records the approval mode each iteration ran under, and an Outcome of `Released as <version>` when it was released, so the autonomy evidence can match it to its release. The Gate column of Approvals is `A1 scope`, `A2 design`, `A3 release`, `UAT`, `Phase <n> exit` (in Every phase mode), `Exception` or `Floor`, and the Iteration column is the iteration's number alone. The Decision column of Approvals uses exactly `Approved`, `Approved with changes` or `Rejected: <reason>`, one row per decision, so a rejected gate keeps its row when it is later approved. The metrics report counts first-time approvals from these words. `Metrics: off` stops the agent run log for this project.
 
-`Tracker:` is `clickup (...)`, `local` or `none`; a state file without the line means none. `Git:` is the commit consent or `none`. `Branch:` and `Base:` are set when the iteration opens.
+`Tracker:` is `clickup (...)`, `github (...)`, `local` or `none`; a state file without the line means none. `Git:` is the commit consent or `none`. `Branch:` and `Base:` are set when the iteration opens.
 
 Status values are Not started, In progress, Done, Skipped and Blocked. Use absolute dates. When an iteration closes, move its phase log into `docs/lifecycle/retrospective.md` and start a fresh log.
 
