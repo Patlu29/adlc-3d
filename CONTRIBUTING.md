@@ -12,6 +12,7 @@ This plugin is proprietary (see `LICENSE`). Contributions are accepted only from
    node scripts/validate-plugin.mjs
    node scripts/test-hooks.mjs
    node scripts/test-tracker.mjs
+   node scripts/test-github.mjs
    ```
 
 4. For a change to a command, the lifecycle or a hook, run the behaviour evals that cover it. They start real Claude Code sessions on your own credential, so set a cost ceiling and keep the report local:

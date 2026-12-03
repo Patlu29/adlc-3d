@@ -37,7 +37,7 @@ Pushing, opening a pull request and merging are never covered by this consent. E
 | Performance | `perf/<KEY>-<slug>` |
 | Operations | `ops/<KEY>-<slug>` |
 
-`<KEY>` is the card key from the board (`CU-86abc12`, or the custom ID); with a local board or no tracker, use the story or backlog ID (`US-3`, `CR-4`). A new application has no cards when its branch is created, so use `iteration-<n>` (`feat/iteration-1-desk-lamp-viewer`); the branch keeps that name, and the commits carry the card keys once they exist. The slug is three to five lowercase words joined by hyphens. Example: `feat/CU-86abc12-share-view-link`. The ClickUp GitHub integration links a branch, commit or pull request to a card when its key appears in the name or message.
+`<KEY>` is the card key from the board (`CU-86abc12`, or the custom ID; for a GitHub issue `#42`, written `gh-42` in a branch name); with a local board or no tracker, use the story or backlog ID (`US-3`, `CR-4`). A new application has no cards when its branch is created, so use `iteration-<n>` (`feat/iteration-1-desk-lamp-viewer`); the branch keeps that name, and the commits carry the card keys once they exist. The slug is three to five lowercase words joined by hyphens. Example: `feat/CU-86abc12-share-view-link`. The ClickUp GitHub integration links a branch, commit or pull request to a card when its key appears in the name or message. With GitHub as the tracker, write `Refs #42` in commits and pull requests, never `Closes #42` or `Fixes #42`: those close the issue on merge, which moves the card behind the lifecycle's back.
 
 4. Record `Branch: <name>` in the state file.
 

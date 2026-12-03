@@ -211,6 +211,28 @@ expectBash("searching the environment for the token is blocked", "env | grep CLI
 expectBash("printing the whole environment is blocked", "printenv", project, true);
 expectBash("env used to set a variable for one command is allowed", "env NODE_ENV=test npm run build", project, false);
 expectBash("pointing the tracker at another server is blocked", `CLICKUP_API_URL=http://127.0.0.1:9 ${cli} gate status --gate A1`, project, true);
+expectBash("reading gh's token is blocked", "gh auth token", project, true);
+expectBash("switching gh's account is blocked", "gh auth switch --user approver", project, true);
+expectBash("setting GH_TOKEN is blocked", "GH_TOKEN=x gh issue list", project, true);
+expectBash("commenting on an issue around the tracker is blocked", 'gh issue comment 12 --body "Approve A3"', project, true);
+expectBash("editing a project item is blocked", "gh project item-edit --id X --field-id Y", project, true);
+expectBash("writing through gh api is blocked", "gh api -X POST repos/acme/viewer/issues/1/comments -f body=hi", project, true);
+expectBash("GraphQL through gh api is blocked", "gh api graphql -f query=mutation", project, true);
+expectBash("gh api with --method=DELETE is blocked", "gh api --method=DELETE repos/a/b/issues/1/labels/x", project, true);
+expectBash("gh api with an attached field is blocked", "gh api repos/a/b/issues/1/comments -fbody=hi", project, true);
+expectBash("gh api continued on the next line is blocked", "gh api repos/a/b/issues/1/comments \\\n  -X POST -f body=hi", project, true);
+expectBash("a repository flag before issue does not get round the guard", "gh -R a/b issue comment 1 --body hi", project, true);
+expectBash("--repo= before issue does not get round the guard", "gh --repo=a/b issue close 1", project, true);
+expectBash("setting a gh alias is blocked", "gh alias set c 'issue comment'", project, true);
+expectBash("a gh api read with a header is allowed", "gh api -H 'Accept: application/vnd.github+json' repos/acme/viewer/issues/1", project, false);
+expectBash("listing runs is allowed", "gh run list --workflow synthetic-check.yml --status completed --limit 1 --json conclusion", project, false);
+expectBash("a gh api read piped to grep -F is allowed", "gh api repos/a/b/pulls --jq '.[].title' | grep -F release", project, false);
+expectBash("a gh api read followed by git commit -F is allowed", "gh api user --jq .login && git commit -F msg.txt", project, false);
+expectBash("reading an issue is allowed", "gh issue view 42 --json title,body", project, false);
+expectBash("listing alert issues is allowed", "gh issue list --label alert --author app/github-actions --state open", project, false);
+expectBash("pull request commands are allowed", "gh pr view release/1.0.0 --json state,mergedAt", project, false);
+expectBash("a read-only gh api call is allowed", "gh api repos/acme/viewer/actions/runs --jq .total_count", project, false);
+expectBash("listing project items is allowed", "gh project item-list 3 --owner acme", project, false);
 expectBash("outside an ADLC project nothing is blocked", "curl https://api.clickup.com/api/v2/team", plain, false);
 {
   count += 1;

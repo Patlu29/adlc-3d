@@ -2,6 +2,26 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [4.6.0] - 2026-12-01
+
+### Added
+- **GitHub Projects as a tracker provider.** `init --provider github --repo <owner/name> --project-number <n> [--owner <user or org>]`. Cards are issues titled `[ID] title` on a Projects (v2) board: the Status field holds the card state, a Number field named Points holds story points, labels carry sprints, releases and card kinds, agent tasks are sub-issues whose text says `Part of #n`, and done closes the issue (moving back reopens it). The card key is `#<number>`
+- Every call goes through the user's own `gh` login (`gh api`), so the tracker never reads or stores a GitHub token. `check` reports the login, missing scopes, write access, a public repository, the Status mapping, the Points field and project workflows that move cards on their own
+- Safeguards: only issues opened by the tracker's own login are adopted by name; the login the tracker was set up with is recorded by its first check, and every write (including labels and release ship) stops if gh is switched to another account or no login is recorded; a Status or close that fails after a card reaches the board is retried by the next sync; a 404 on an issue counts as deleted only while the repository is still visible, so a lost scope or single sign-on never recreates every card; GraphQL errors and primary and secondary rate limits are mapped, rate limits queue the operation; writes are paced one second apart; an issue created but not yet on the board is finished by the next sync; stale Status option ids are fetched again once
+- `board --remote` for GitHub: issue state and board Status against the lifecycle record, issues not on the board, and `[ID]` issues not in the record
+- `scripts/test-github.mjs`: 63 checks of the provider in-process against a fake `gh` and a mock of the GitHub calls; run in CI
+- The Bash guard blocks `gh auth token|switch|login|logout|refresh`, gh token and host variables, `gh issue` writes, `gh project` item and field changes, writes or GraphQL through `gh api` (including `--method=`, attached `-f` values and continued lines), the same commands after global flags such as `-R`, and `gh alias set`; read-only gh commands stay allowed
+
+### Changed
+- card-tracking, git-flow, lifecycle, status and README cover the GitHub provider; with GitHub, commits say `Refs #n`, never `Closes #n`
+- Approvals on cards stay ClickUp only; with GitHub every gate is decided in chat until 4.7.0
+- Tests: 218 tracker checks, 63 GitHub checks and 132 hook checks
+
+- Verified live against a private repository and project: setup, push and repeat push, moves with notes, an agent task as a sub-issue, sprint labels, done closing the issue, release start and ship, and `board --remote` matching
+
+### Upgrading
+- Nothing changes for ClickUp or local projects. To move a project to GitHub, run `init --provider github ... --force`; existing ClickUp cards are not copied
+
 ## [4.5.0] - 2026-11-30
 
 ### Added
