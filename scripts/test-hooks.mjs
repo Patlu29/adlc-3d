@@ -228,6 +228,8 @@ expectBash("a gh api read with a header is allowed", "gh api -H 'Accept: applica
 expectBash("listing runs is allowed", "gh run list --workflow synthetic-check.yml --status completed --limit 1 --json conclusion", project, false);
 expectBash("a gh api read piped to grep -F is allowed", "gh api repos/a/b/pulls --jq '.[].title' | grep -F release", project, false);
 expectBash("a gh api read followed by git commit -F is allowed", "gh api user --jq .login && git commit -F msg.txt", project, false);
+expectBash("trusting a Code Mode config is blocked", 'node "/plugins/adlc-3d/codemode/runner.mjs" trust --project .', project, true);
+expectBash("running a Code Mode script is allowed", 'node "/plugins/adlc-3d/codemode/runner.mjs" run .adlc/codemode/plan.ts', project, false);
 expectBash("reading an issue is allowed", "gh issue view 42 --json title,body", project, false);
 expectBash("listing alert issues is allowed", "gh issue list --label alert --author app/github-actions --state open", project, false);
 expectBash("pull request commands are allowed", "gh pr view release/1.0.0 --json state,mergedAt", project, false);
