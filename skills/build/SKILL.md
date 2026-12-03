@@ -53,7 +53,7 @@ Delegate to the product-manager: requirements, user stories with estimates, and 
 
 **Cards:** with a tracker set up, run `push --dry-run` the first time and show the user a sample, then `push`, then `sprint start`, then move the stories and items in scope to ready.
 
-**At every approval gate:** if notifications are on, send the approval notification. If ClickUp approvals are on, also run `gate request`, and check `gate status` before you move on or when the user returns. A decision in chat or from a named approver ends the gate, as the card-tracking skill describes.
+**At every approval gate:** if notifications are on, send the approval notification. If approvals on cards are on, also run `gate request`, and check `gate status` before you move on or when the user returns. A decision in chat or from a named approver ends the gate, as the card-tracking skill describes.
 
 ## 2. Design
 
@@ -137,7 +137,7 @@ Before the readiness report, if the threat model was written or the trigger appl
 **6b Deploy.** Only after the user has merged the change and asked for a deploy (or, for an incident's hotfix, from its own branch before the merge), and in this order, each on its own explicit approval in chat:
 
 1. Staging: the devops-engineer's documented deploy, or the user runs it. Then delegate the deployed spec against the staging address to the qa-engineer.
-2. **Approval UAT:** show the user the staging result and the address, and ask them to sign off. With ClickUp approvals on, also run `gate request --gate UAT --version <version> --build <full SHA deployed> --text "<summary>"`, and `gate status --gate UAT --version <version> --build <full SHA on staging now>` before going on. Without staging, follow the lifecycle skill.
+2. **Approval UAT:** show the user the staging result and the address, and ask them to sign off. With approvals on cards on, also run `gate request --gate UAT --version <version> --build <full SHA deployed> --text "<summary>"`, and `gate status --gate UAT --version <version> --build <full SHA on staging now>` before going on. Without staging, follow the lifecycle skill.
 3. Production: deploy, then delegate the deployed spec against production to the qa-engineer.
 4. Tag and push `v<version>` as the git-flow skill describes, then `release ship --version <version>` and move the cards to done.
 

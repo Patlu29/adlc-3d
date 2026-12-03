@@ -2,7 +2,22 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
-## [4.6.0] - 2026-12-01
+## [4.7.0] - 2026-12-03
+
+### Added
+- **Approvals on GitHub cards.** `config --card-approvals on` (the older `--clickup-approvals` still works) now works with the GitHub provider. Approvers are added by the user in their own terminal (`approvers add <login>`) and must be people, not bots, with write, maintain or admin access; the tracker's own login is refused. `gate request` and `gate status` work on the iteration issue (UAT on the release issue)
+- GitHub decisions are read fail-closed: any approver's comment after the request, or the request itself, that was edited or minimised; another person's comment deleted after the request (GitHub does not record people deleting their own); a decision posted through an app or by an approver who has lost write access; an issue moved to another repository; or a thread too long to read in full stops for the user (exit 2) instead of falling back to pending. Quoted lines never count. A comment counts only from a listed approver, written by them (not through an app, not as a bot), after the request by comment id, and only while they still have write access, checked by account id so a renamed login cannot stand in. Approvers are stored with their provider, so a ClickUp id never matches a GitHub user
+- **Metrics dashboard.** `metrics --html` writes `docs/metrics/dashboard.html`: headline tiles, cycle time per finished card with its median, sprints, how incidents were found, releases, gate decisions, agent tokens per iteration and per agent, and autonomy evidence. It runs no script and loads nothing (a `default-src 'none'` policy), shows card IDs only, gives `n` on every panel, caps at 200 cards and 26 sprints, and adapts to dark mode. Phase 7 runs it
+
+### Changed
+- The state file line is `Card approvals: on (...)`; the older `ClickUp approvals:` line is still understood
+- The CHANGELOG date for 4.6.0 is corrected to 2026-12-03, the day it was released
+- Tests: 225 tracker checks, 98 GitHub checks and 132 hook checks. The GitHub calls behind approvals were checked live: comment listing (ids past 32 bits kept as text), edit and minimise flags (an edit is detected), deletion events (an author deleting their own comment is not recorded, as documented), transfer check and the permission endpoint
+
+### Upgrading
+- Existing ClickUp approvers keep working. To use approvals on GitHub, add approvers again with `approvers add <login>` in your own terminal
+
+## [4.6.0] - 2026-12-03
 
 ### Added
 - **GitHub Projects as a tracker provider.** `init --provider github --repo <owner/name> --project-number <n> [--owner <user or org>]`. Cards are issues titled `[ID] title` on a Projects (v2) board: the Status field holds the card state, a Number field named Points holds story points, labels carry sprints, releases and card kinds, agent tasks are sub-issues whose text says `Part of #n`, and done closes the issue (moving back reopens it). The card key is `#<number>`

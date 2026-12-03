@@ -611,7 +611,7 @@ try {
 
     // Approvals on cards
     r = await run(sp, ["gate", "status", "--gate", "A1"]);
-    ok(r.code === 5 && /approvals are off/.test(r.out), "with ClickUp approvals off, gate status gives no decision (exit 5)", r.out);
+    ok(r.code === 5 && /approvals on cards are off/i.test(r.out), "with ClickUp approvals off, gate status gives no decision (exit 5)", r.out);
     await run(sp, ["config", "--clickup-approvals", "on"]);
     r = await run(sp, ["gate", "request", "--gate", "A1", "--text", "Sprint 2 scope: US-2"]);
     ok(r.code === 2 && /no approvers are set/.test(r.out), "a gate request needs approvers", r.out);
@@ -998,6 +998,19 @@ try {
     ok(!existsSync(join(mp, "docs", "metrics", "report.md")), "--print writes nothing");
     r = await run(mp, ["metrics"]);
     ok(r.code === 0 && existsSync(join(mp, "docs", "metrics", "report.md")) && /# Delivery metrics/.test(readFileSync(join(mp, "docs", "metrics", "report.md"), "utf8")), "metrics writes docs/metrics/report.md", r.out);
+    ok(!existsSync(join(mp, "docs", "metrics", "dashboard.html")), "the dashboard is written only with --html");
+    r = await run(mp, ["metrics", "--html"]);
+    const page = existsSync(join(mp, "docs", "metrics", "dashboard.html")) ? readFileSync(join(mp, "docs", "metrics", "dashboard.html"), "utf8") : "";
+    ok(r.code === 0 && /<title>Delivery dashboard<\/title>/.test(page), "metrics --html writes the dashboard", r.out);
+    ok(!/<script/i.test(page) && !/https?:\/\//i.test(page) && /default-src 'none'/.test(page), "the dashboard runs no script and loads nothing", page.match(/<script[^>]*>|https?:\/\/\S+/gi)?.join(", "));
+    ok(/Agent tokens per agent/.test(page) && /architect/.test(page) && /No closed sprint yet/.test(page), "the dashboard shows agent runs and says when there is no data", "");
+    ok(!/Drag stops after one second/.test(page), "the dashboard carries no card titles", "");
+    const D = await import("../tracker/dashboard.mjs");
+    const html = D.renderDashboard({ today: "2026-12-03", cards: { "US-</svg><script>1": { kind: "story", history: [{ state: "in_progress", at: "2026-11-01T10:00:00Z" }, { state: "done", at: "2026-11-03T10:00:00Z" }] }, "US-2": { kind: "story", history: [{ state: "in_progress", at: "2026-11-02T10:00:00Z" }, { state: "done", at: "2026-11-06T10:00:00Z" }] } }, sprints: {}, releases: {}, incidents: [], statusText: "", runs: [], tracker: true });
+    ok(html.includes("US-&lt;/svg&gt;&lt;script&gt;1") && !/<script/i.test(html) && /<circle /.test(html) && /median 2 days/.test(html) && /\(n=2\)/.test(html), "IDs are escaped, so markup in one cannot inject a script; cycle times show their median and n", html.match(/<title>US[^<]*<\/title>/g)?.join(" "));
+    const manyCards = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`US-${i}`, { kind: "story", history: [{ state: "in_progress", at: new Date(Date.UTC(2026, 0, 1) + i * 3600e3).toISOString() }, { state: "done", at: new Date(Date.UTC(2026, 0, 2) + i * 3600e3).toISOString() }] }]));
+    const big = D.renderDashboard({ today: "2026-12-03", cards: manyCards, sprints: {}, releases: {}, incidents: [], statusText: "", runs: [], tracker: true });
+    ok(big.length < 150_000 && (big.match(/<circle /g) || []).length === 200, "the page stays small: at most 200 cards are plotted", `${big.length} bytes`);
   }
 
 } finally {
