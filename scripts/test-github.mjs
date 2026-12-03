@@ -44,6 +44,11 @@ const gh = {
   ],
   workflows: [{ name: "Item closed", enabled: true }, { name: "Auto-add to project", enabled: false }],
   nextNumber: 1,
+  users: { owner: { id: 1, login: "owner", type: "User" }, stranger: { id: 99, login: "stranger", type: "User" }, alex: { id: 2, login: "alex", type: "User" }, sam: { id: 3, login: "sam", type: "User" }, reader: { id: 4, login: "reader", type: "User" }, "deploy-bot": { id: 5, login: "deploy-bot", type: "Bot" } },
+  roles: { owner: "admin", alex: "write", sam: "maintain", reader: "read" },
+  issueRepo: null, // set to simulate a transfer
+  deletions: [],
+  nextCommentId: 3_000_000_000,
 };
 
 function addIssue({ title, body = "", labels = [], user = gh.me }) {
@@ -85,9 +90,23 @@ function fakeGh(args, input) {
   }
   if (graphql) return graphqlCall(body);
   const repoPath = `repos/${REPO}`;
-  if (method === "GET" && path === "user") return http(200, { login: gh.me.login, id: gh.me.id });
-  if (method === "GET" && path === repoPath) return http(200, { full_name: REPO, private: gh.private, permissions: { push: true } });
   let m;
+  if (method === "GET" && path === "user") return http(200, { login: gh.me.login, id: gh.me.id });
+  if (method === "GET" && (m = /^users\/([^/?]+)$/.exec(path))) {
+    const u = gh.users[decodeURIComponent(m[1])];
+    return u ? http(200, u) : http(404, { message: "Not Found" });
+  }
+  if (method === "GET" && (m = /^repos\/[^/]+\/[^/]+\/collaborators\/([^/]+)\/permission$/.exec(path))) {
+    const role = gh.roles[decodeURIComponent(m[1])];
+    if (!role) return http(404, { message: "Not Found" });
+    return http(200, { permission: role === "maintain" ? "write" : role, role_name: role, user: { permissions: { push: ["write", "maintain", "admin"].includes(role) } } });
+  }
+  if (method === "GET" && (m = /^repos\/[^/]+\/[^/]+\/issues\/(\d+)\/comments\?(.*)$/.exec(path))) {
+    const page = Number(new URLSearchParams(m[2]).get("page"));
+    const all = gh.comments.filter((c) => c.issue === Number(m[1]));
+    return http(200, all.slice((page - 1) * 100, page * 100).map((c) => ({ id: c.id, node_id: `IC_${c.id}`, user: c.user, performed_via_github_app: c.viaApp ? { slug: "some-app" } : null, body: c.body, created_at: c.created_at })));
+  }
+  if (method === "GET" && path === repoPath) return http(200, { full_name: REPO, private: gh.private, permissions: { push: true } });
   if (method === "GET" && (m = /^repos\/[^/]+\/[^/]+\/issues\?(.*)$/.exec(path))) {
     const q = new URLSearchParams(m[1]);
     const page = Number(q.get("page"));
@@ -113,7 +132,7 @@ function fakeGh(args, input) {
     const issue = gh.issues.get(Number(m[1]));
     if (!issue) return http(404, { message: "Not Found" });
     if (m[2] === "comments") {
-      const comment = { id: 5000 + gh.comments.length, body: body.body, created_at: new Date().toISOString(), issue: issue.number };
+      const comment = { id: gh.nextCommentId++, body: body.body, created_at: new Date().toISOString(), issue: issue.number, user: { id: gh.me.id, login: gh.me.login, type: "User" } };
       gh.comments.push(comment);
       return http(201, comment);
     }
@@ -141,6 +160,18 @@ function fakeGh(args, input) {
 }
 
 function graphqlCall({ query, variables }) {
+  if (query.includes("nodes(ids")) {
+    const nodes = variables.ids.map((id) => {
+      const c = gh.comments.find((x) => `IC_${x.id}` === id);
+      return c ? { id, isMinimized: Boolean(c.minimized), lastEditedAt: c.edited ? new Date().toISOString() : null } : null;
+    });
+    return http(200, { data: { nodes } });
+  }
+  if (query.includes("COMMENT_DELETED_EVENT")) {
+    const number = Number(String(variables.id).replace("I_", ""));
+    if (!gh.issues.has(number)) return http(200, { data: { node: null } });
+    return http(200, { data: { node: { repository: { nameWithOwner: gh.issueRepo || REPO }, timelineItems: { nodes: gh.deletions.map((at) => ({ createdAt: at })) } } } });
+  }
   if (query.includes("repositoryOwner"))
     return http(200, {
       data: {
@@ -359,11 +390,137 @@ const dir = makeProject();
   ok(r.code === 0 && rel.state === "closed" && gh.items.get(rel.node_id).status === "Done", "release ship closes the release issue", JSON.stringify(rel));
 }
 
-// ---------- approvals stay in chat ----------
+// ---------- approvals on GitHub cards ----------
 
 {
-  const r = await run(dir, ["gate", "request", "--gate", "A1", "--text", "Scope"]);
-  ok(r.code === 1 && /chat only/.test(r.out), "card approvals are not offered on GitHub", r.out);
+  let r = await run(dir, ["gate", "request", "--gate", "A1", "--text", "Scope"]);
+  ok(r.code === 1 && /chat only/.test(r.out), "with card approvals off, approvals stay in chat", r.out);
+  r = await run(dir, ["config", "--card-approvals", "on"]);
+  ok(r.code === 0 && /Card approvals: on/.test(r.out) && !/public/.test(r.out), "card approvals can be turned on for GitHub", r.out);
+
+  // Approvers: a person with write access, never the tracker's own login, a reader or a bot.
+  r = await run(dir, ["approvers", "add", "owner"]);
+  ok(r.code === 1 && /login the tracker posts as/.test(r.out), "the tracker's own login cannot be an approver", r.out);
+  r = await run(dir, ["approvers", "add", "reader"]);
+  ok(r.code === 1 && /has read access/.test(r.out), "a reader cannot be an approver", r.out);
+  r = await run(dir, ["approvers", "add", "deploy-bot"]);
+  ok(r.code === 1 && /is a Bot/.test(r.out), "a bot cannot be an approver", r.out);
+  r = await run(dir, ["approvers", "add", "alex"]);
+  await run(dir, ["approvers", "add", "sam"]);
+  ok(/approvers: alex, sam/.test((await run(dir, ["config"])).out) && config(dir).approvers.every((a) => a.provider === "github"), "approvers with write or maintain access are added, tagged with the provider", JSON.stringify(config(dir).approvers));
+
+  const it1 = issueNamed("IT-1")[0];
+  const say = (user, body, extra = {}) => gh.comments.push({ id: gh.nextCommentId++, body, created_at: new Date(Date.now() + 1000).toISOString(), issue: it1.number, user: { id: gh.users[user].id, login: user, type: gh.users[user].type }, ...extra });
+  const request = async () => {
+    const res = await run(dir, ["gate", "request", "--gate", "A1", "--text", "Scope: US-1 and US-2"]);
+    ok(res.code === 0, "gate request posts the request", res.out);
+  };
+  const status = () => run(dir, ["gate", "status", "--gate", "A1"]);
+
+  await request();
+  const posted = gh.comments.filter((c) => c.issue === it1.number).at(-1);
+  ok(/@alex, @sam/.test(posted.body) && /Approve A1/.test(posted.body), "the request names the approvers and the exact words", posted.body);
+  r = await status();
+  ok(r.code === 5 && /pending/.test(r.out), "no answer is pending", r.out);
+  say("owner", "Approve A1");
+  say("stranger", "Approve A1");
+  say("alex", "> Approve A1");
+  r = await status();
+  ok(r.code === 5, "the owner, non-approvers and quoted lines never count", r.out);
+  say("alex", "**Approve** A1");
+  r = await status();
+  ok(r.code === 0 && /Approval A1: approved/.test(r.out) && /By: alex on GitHub/.test(r.out), "an approver's plain approval counts", r.out);
+
+  await request();
+  say("alex", "Reject A1: too big", { edited: true });
+  say("sam", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /a comment by alex was edited/.test(r.out), "an edited decision stops for the user instead of being skipped", r.out);
+
+  await request();
+  say("alex", "Reject A1: too big", { minimized: true });
+  say("sam", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /minimised/.test(r.out), "a minimised decision stops for the user", r.out);
+
+  await request();
+  gh.deletions = [new Date(Date.now() + 5000).toISOString()];
+  say("sam", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /was deleted after the request/.test(r.out), "a comment deleted after the request stops for the user", r.out);
+  gh.deletions = [];
+
+  await request();
+  gh.issueRepo = "elsewhere/repo";
+  say("sam", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /has moved to elsewhere\/repo/.test(r.out), "a transferred issue stops for the user", r.out);
+  gh.issueRepo = null;
+
+  await request();
+  say("alex", "Approve A1", { viaApp: true });
+  r = await status();
+  ok(r.code === 2 && /posted by an app/.test(r.out), "a decision posted through an app stops for the user", r.out);
+
+  await request();
+  gh.roles.sam = "read";
+  say("sam", "Reject A1: not ready");
+  say("alex", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /sam answered \(rejected\) but no longer has write access/.test(r.out), "a rejection from an approver who lost access is not skipped", r.out);
+  gh.roles.sam = "maintain";
+
+  // The reviewer's exploit: the tracker's admin login edits a rejection into ordinary text.
+  await request();
+  say("sam", "looks fine", { edited: true });
+  say("alex", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /a comment by sam was edited/.test(r.out), "a rejection edited into ordinary text still stops for the user", r.out);
+
+  await request();
+  gh.comments.filter((x) => x.issue === it1.number).at(-1).edited = true; // the request itself
+  say("alex", "Approve A1");
+  r = await status();
+  ok(r.code === 2 && /the request itself was changed/.test(r.out), "an edited request stops for the user", r.out);
+
+  await request();
+  gh.users.alex = { id: 77, login: "alex", type: "User" }; // the old login now belongs to someone else
+  say("alex", "Approve A1");
+  gh.comments.at(-1).user.id = 2; // the comment was made by the original account
+  r = await status();
+  ok(r.code === 2 && /no longer has write access/.test(r.out), "a login that now resolves to another account does not count", r.out);
+  gh.users.alex = { id: 2, login: "alex", type: "User" };
+
+  await request();
+  say("alex", "Approve A1");
+  say("sam", "Reject A1: not yet");
+  r = await status();
+  ok(r.code === 2 && /Conflicting/.test(r.out), "conflicting answers go to the user", r.out);
+
+  // A ClickUp approver whose id matches a GitHub user does not count on GitHub.
+  const c = config(dir);
+  writeFileSync(join(dir, "docs", "tracker", "config.json"), JSON.stringify({ ...c, approvers: [...c.approvers.filter((a) => a.username !== "sam"), { id: "3", username: "sam-in-clickup" }] }));
+  await request();
+  say("sam", "Approve A1");
+  r = await status();
+  ok(r.code === 5, "an approver from another provider never counts", r.out);
+  writeFileSync(join(dir, "docs", "tracker", "config.json"), JSON.stringify(c));
+
+  // A thread too long to read in full is not judged on part of it.
+  await request();
+  for (let i = 0; i < 5000; i += 1) say("stranger", "chatter");
+  r = await status();
+  ok(r.code === 2 && /more comments than the tracker reads/.test(r.out), "a thread too long to read stops for the user", r.out.slice(0, 200));
+  gh.comments = gh.comments.filter((x) => x.body !== "chatter");
+  // ClickUp's approvers remove stays within ClickUp.
+  const withBoth = config(dir);
+  writeFileSync(join(dir, "docs", "tracker", "config.json"), JSON.stringify({ ...withBoth, provider: "clickup", listId: "1", approvers: [...withBoth.approvers, { id: "3", username: "x", provider: "clickup" }] }));
+  // approvers remove on ClickUp needs no network, so it runs here without a ClickUp mock.
+  await run(dir, ["approvers", "remove", "3"]);
+  const after = config(dir).approvers;
+  ok(after.some((a) => a.provider === "github" && a.id === "3") && !after.some((a) => a.provider === "clickup"), "removing a ClickUp approver leaves a GitHub approver with the same id", JSON.stringify(after));
+  writeFileSync(join(dir, "docs", "tracker", "config.json"), JSON.stringify(withBoth));
+  await run(dir, ["config", "--card-approvals", "off"]);
 }
 
 // ---------- failures ----------

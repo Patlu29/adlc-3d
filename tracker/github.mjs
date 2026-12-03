@@ -220,6 +220,73 @@ export function createGitHubClient({ repo, projectOwner, projectNumber, run = ru
         throw error;
       }
     },
+    // ---------- approvals ----------
+    // Approvals are the one thing the lifecycle takes from the tracker, so these calls report
+    // everything that could make a decision unreliable and leave the judgement to the caller.
+
+    getUser: (login) => rest("GET", `users/${encodeURIComponent(login)}`),
+    // A repository role from the permission endpoint. role_name shows maintain and custom roles,
+    // which the older "permission" field folds away. No access at all is a 404.
+    async permission(login) {
+      try {
+        const data = await rest("GET", `repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`);
+        return { role: String(data.role_name || data.permission || "none"), push: Boolean(data.user?.permissions?.push) };
+      } catch (error) {
+        if (error instanceof TrackerError && error.status === 404) return { role: "none", push: false };
+        throw error;
+      }
+    },
+    // All comments on an issue, oldest first. Comment ids are kept as text: they outgrow 32-bit
+    // integers. Throws when there are more pages than it reads, so a decision is never judged on
+    // part of the thread.
+    async listComments(number) {
+      const comments = [];
+      for (let page = 1; ; page += 1) {
+        const batch = await issueCall("GET", `repos/${repo}/issues/${number}/comments?per_page=100&page=${page}`);
+        const list = Array.isArray(batch) ? batch : [];
+        // One page past the limit is read only to see whether anything is there.
+        if (page > MAX_PAGES) {
+          if (list.length) throw new TrackerError("request", `issue #${number} has more comments than the tracker reads (${MAX_PAGES * 100}); decide this gate in chat`);
+          return comments;
+        }
+        for (const c of list)
+          comments.push({
+            id: String(c.id),
+            nodeId: c.node_id,
+            userId: c.user ? String(c.user.id) : null,
+            login: c.user?.login ?? null,
+            userType: c.user?.type ?? null,
+            viaApp: c.performed_via_github_app != null,
+            body: c.body || "",
+            createdAt: c.created_at,
+          });
+        if (list.length < 100) return comments;
+      }
+    },
+    // Minimised and edited flags for comments, by node id, in batches.
+    async commentFlags(nodeIds) {
+      const flags = new Map();
+      for (let i = 0; i < nodeIds.length; i += 100) {
+        const data = await graphql(
+          "query($ids: [ID!]!) { nodes(ids: $ids) { ... on IssueComment { id isMinimized lastEditedAt } } }",
+          { ids: nodeIds.slice(i, i + 100) }
+        );
+        for (const n of data.nodes || []) if (n?.id) flags.set(n.id, { minimized: Boolean(n.isMinimized), edited: n.lastEditedAt != null });
+      }
+      return flags;
+    },
+    // Where the issue lives now, and comment deletions recorded on it.
+    async issueAudit(issueNodeId) {
+      const data = await graphql(
+        `query($id: ID!) { node(id: $id) { ... on Issue { repository { nameWithOwner }
+          timelineItems(itemTypes: [COMMENT_DELETED_EVENT], last: 100) { nodes { ... on CommentDeletedEvent { createdAt } } } } } }`,
+        { id: issueNodeId }
+      );
+      const issue = data.node;
+      if (!issue) throw new TrackerError("request", "GitHub could not find the issue for this gate", 404);
+      return { repo: issue.repository?.nameWithOwner ?? "", deletions: (issue.timelineItems?.nodes || []).map((n) => n?.createdAt).filter(Boolean) };
+    },
+
     // Every project item with its issue number and Status, for the drift report.
     async listProjectItems(projectId) {
       const items = [];
