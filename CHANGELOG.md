@@ -12,7 +12,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 ### Changed
 - The state file line is `Card approvals: on (...)`; the older `ClickUp approvals:` line is still understood
 - The CHANGELOG date for 4.6.0 is corrected to 2026-12-03, the day it was released
-- Tests: 225 tracker checks, 98 GitHub checks and 132 hook checks. The GitHub calls behind approvals were checked live: comment listing (ids past 32 bits kept as text), edit and minimise flags (an edit is detected), deletion events (an author deleting their own comment is not recorded, as documented), transfer check and the permission endpoint
+- Tests: 225 tracker checks, 98 GitHub checks and 132 hook checks. The GitHub calls behind approvals were checked live: comment listing (ids past 32 bits kept as text), edit and minimise flags (an edit is detected), deletion events (an author deleting their own comment is not recorded, as documented), transfer check and the permission endpoint. A full approval was run live with a second GitHub account: pending before any answer (exit 5), approved from its `Approve A1` comment (exit 0), and stopped for the user (exit 2) once the tracker's admin login edited that comment into ordinary text
 
 ### Upgrading
 - Existing ClickUp approvers keep working. To use approvals on GitHub, add approvers again with `approvers add <login>` in your own terminal
