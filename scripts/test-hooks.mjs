@@ -289,6 +289,8 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   run("runs.mjs", agentCall({ tool_input: { subagent_type: "adlc-3d:devops-engineer", prompt: "Iteration and phase: Iteration 3, phase 10\nCards: REL-1.1.0, US-4, BUG-2." } }));
   const rel = lines()[3] || {};
   check(JSON.stringify(rel.cards) === '["US-4","BUG-2"]' && rel.phase === null, "release versions are not card IDs, and phase 10 is not phase 1");
+  run("runs.mjs", agentCall({ tool_input: { subagent_type: "adlc-pack-python:python-developer", prompt: "Cards: US-2" }, tool_response: { status: "completed", agentType: "adlc-pack-python:python-developer" } }));
+  check((lines()[4] || {}).agent === "python-developer", "a stack pack's agent is logged by its short name");
 
   // A cloned project cannot point the log at a file elsewhere.
   const linked = join(work, "linked");

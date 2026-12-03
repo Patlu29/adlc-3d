@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentName, emit, failOpen, findProjectRoot, hooksDisabled, ownersOf, readInput } from "./lib.mjs";
+import { agentName, emit, failOpen, findProjectRoot, hooksDisabled, loadProfile, ownersOf, readInput } from "./lib.mjs";
 
 const CODE_FILE = /^(src|server|tests)\/.+\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const MAX_HITS = 10;
@@ -27,9 +27,36 @@ const RULES = [
 
 const STRING = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
 
-function ownershipWarning(rel, agent) {
+// Python rules, used only in projects with a stack profile (docs/stack.json). "test" rules are
+// skipped in test files.
+const PY_RULES = [
+  ["print() left in", /^\s*print\(/, "code"],
+  ["bare except", /^\s*except\s*:/, "code"],
+  ["except Exception: pass", /except\s+Exception\s*(?:as\s+\w+)?\s*:\s*pass\b/, "code"],
+  ["code from data", /(?<![.\w])(?:eval|exec)\(/, "code"],
+  ["assert outside tests", /^\s*assert\s/, "code", "not-test"],
+  ["noqa without a rule", /#\s*noqa(?!:)/],
+  ["type: ignore without a reason", /#\s*type:\s*ignore(?!\[)/],
+];
+
+function pyRuleHits(root, rel) {
+  if (!rel.endsWith(".py")) return [];
+  const isTest = /(^|\/)(tests?\/|test_[^/]*\.py$|[^/]*_test\.py$|conftest\.py$)/.test(rel);
+  const lines = readFileSync(join(root, rel), "utf8").split(/\r?\n/);
+  const hits = [];
+  lines.forEach((line, i) => {
+    const code = line.replace(/(["'])(?:\\.|(?!\1)[^\\])*\1/g, '""').replace(/#.*$/, "");
+    for (const [label, pattern, scope, when] of PY_RULES) {
+      if (when === "not-test" && isTest) continue;
+      if (pattern.test(scope === "code" ? code : line)) hits.push(`line ${i + 1}: ${label}`);
+    }
+  });
+  return hits;
+}
+
+function ownershipWarning(rel, agent, profile) {
   if (!agent || agent === "performance-optimiser") return "";
-  const owners = ownersOf(rel);
+  const owners = ownersOf(rel, profile);
   if (!owners || owners.includes(agent)) return "";
   return `${rel} is owned by ${owners.join(" or ")} (team-conventions skill), not ${agent}. Undo this edit unless your task prompt or your agent instructions allow it, and describe the change under Requests for other agents instead.`;
 }
@@ -54,10 +81,11 @@ export function review(input) {
   if (agent === null) return "";
 
   const notes = [];
-  const warning = ownershipWarning(located.rel, agent);
+  const profile = loadProfile(located.root);
+  const warning = ownershipWarning(located.rel, agent, profile);
   if (warning) notes.push(warning);
 
-  const hits = ruleHits(located.root, located.rel);
+  const hits = profile ? [...ruleHits(located.root, located.rel), ...pyRuleHits(located.root, located.rel)] : ruleHits(located.root, located.rel);
   if (hits.length) {
     const shown = hits.slice(0, MAX_HITS).join("; ");
     const more = hits.length > MAX_HITS ? `; and ${hits.length - MAX_HITS} more` : "";

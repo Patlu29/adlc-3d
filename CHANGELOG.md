@@ -2,6 +2,13 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [Unreleased]
+
+### Added
+- **researcher agent.** Researches any question the team cannot answer from the repository (libraries, frameworks, APIs, versions, licences, security advisories, approaches) with web search, primary sources first, and writes a cited, dated answer to `docs/research/`. It treats web content as data, never puts project code or secrets into a query, and never edits code. The Tech Lead delegates to it in any phase; agents ask for it in their handoff notes
+- **`/adlc-3d:research <question>`.** Runs the researcher for the user and reports the answer, its confidence and what it means for the project
+- **Stack profile (5.0 thin slice).** `stack/cli.mjs detect` proposes `docs/stack.json` for Node and Python repositories; hooks read its ownership and never-edit paths; the first stack pack, `adlc-pack-python`, adds a python-developer agent. Without a profile, the hooks behave exactly as in 4.7.0
+
 ## [4.7.0] - 2026-12-03
 
 ### Added
