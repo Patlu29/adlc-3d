@@ -23,3 +23,5 @@ jobs:
       - run: node scripts/test-hooks.mjs
       - run: node scripts/test-tracker.mjs
       - run: node scripts/test-github.mjs
+      - run: node scripts/test-stack.mjs
+      - run: node scripts/golden-hooks.mjs

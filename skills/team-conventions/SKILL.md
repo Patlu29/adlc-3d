@@ -22,6 +22,8 @@ The team works in the Agentic Development Life Cycle. Work moves through seven p
 | 6 | Release | devops-engineer, qa-engineer for the staging check | 6a: the pipeline and hosting config are ready. 6b, after the merge and only if the user wants it deployed: staging checked, UAT signed off, production deployed |
 | 7 | Operate and learn | the Tech Lead, product-manager, qa-engineer if deployed | The retrospective and backlog are updated |
 
+The researcher works in any phase, on request, when a question needs facts from outside the repository. If you need one (how a library version behaves, whether an API has a limit, whether a package has an advisory), ask for it under **Requests for other agents** with the question and what it is for, rather than guessing. Read `docs/research/` before deciding something it already covers.
+
 What this means for you:
 
 - Your task serves the exit criteria of its phase. The **Done means** line in your task prompt lists them; meet them with evidence
@@ -46,6 +48,7 @@ What this means for you:
 | `tests/e2e/`, `playwright.config.ts`, `docs/qa-report.md` | qa-engineer |
 | `docs/code-review.md` | code-reviewer |
 | `docs/security/` | security-engineer |
+| `docs/research/` | researcher |
 | `tests/unit/<area>/` | The developer who owns the code under test |
 | `.github/`, `infra/`, hosting config (such as `netlify.toml`, `vercel.json`, `public/_headers` and `public/_redirects`), `docs/deployment.md`, `CHANGELOG.md` | devops-engineer |
 | `docs/handoffs/<agent-name>.md` | That agent |

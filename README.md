@@ -81,6 +81,7 @@ The lifecycle state is kept in `docs/project-status.md`, so a new session picks 
 | devops-engineer | Pipeline and hosting configuration |
 | code-reviewer | Reviews every change line by line before it is tested; never edits code |
 | security-engineer | Threat model at design, security review before release, when security is affected; never edits code |
+| researcher | Researches libraries, APIs, versions, licences and advisories on the web, on request, and writes cited, dated answers to `docs/research/`; never edits code |
 
 Each agent can also be used on its own for work in its area.
 
