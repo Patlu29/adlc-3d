@@ -15,8 +15,12 @@
 // Configuration: <project>/.adlc/codemode.json. It sits in the repository, where anyone who can
 // change the repository can change it, so it is used only after the user has approved its exact
 // content with `trust`. Any later edit needs approval again.
-//   { "servers": { "<name>": { "command": "node", "args": ["server.mjs"], "env": { "TOKEN": "$TOKEN" } } },
+//   { "servers": { "<name>": { "command": "node", "args": ["server.mjs"], "env": { "TOKEN": "${TOKEN}" } },
+//                  "<name>": { "type": "http", "url": "https://...", "headers": { "Authorization": "Bearer ${API_TOKEN}" } } },
+//     "import": ["github"],
 //     "readOnly": { "<name>": ["get*", "list*"] }, "requireApproval": { "<name>": ["get_secret"] } }
+// "import" names servers from the user's Claude Code MCP configuration (see config.mjs); trust covers
+// their definitions as well, so a change there needs trust again.
 
 import { execFileSync, fork, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -24,7 +28,11 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync,
 import { userInfo } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { connectStdio } from "./mcp-client.mjs";
+import { checkServer, connection, describe, kind, resolveImports, setClaudeJsonPath } from "./config.mjs";
+import { connectHttp, connectStdio } from "./mcp-client.mjs";
+
+// Where the runner writes: stdout on the command line, a buffer when the MCP server calls it.
+let write = (text) => process.stdout.write(text);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TRACKER = join(HERE, "..", "tracker", "cli.mjs");
@@ -63,28 +71,40 @@ let trustFileOverride = null;
 const trustFile = () => trustFileOverride || join(userInfo().homedir, ".config", "adlc-3d", "codemode-trust.json");
 const configPath = (project) => join(project, ".adlc", "codemode.json");
 const hash = (text) => createHash("sha256").update(text).digest("hex");
-// Environment keys that change which program runs or what it loads; a config may never set them.
-const FORBIDDEN_ENV = /^(PATH|NODE_OPTIONS|NODE_PATH|LD_\w+|DYLD_\w+|PYTHONPATH|PYTHONSTARTUP|RUBYOPT|PERL5OPT|BASH_ENV|ENV|HOME)$/i;
+// Every server the config makes available: its own, then those it imports from the user's Claude Code
+// configuration. Each is { spec, from }, with from null for the config's own servers.
+function allServers(project, config) {
+  const out = {};
+  for (const [name, spec] of Object.entries(config.servers || {})) out[name] = { spec, from: null };
+  for (const [name, entry] of Object.entries(resolveImports(project, config))) {
+    if (out[name]) throw new Error(`server ${name} is both defined and imported; rename one with import: { "other_name": "${name}" }`);
+    out[name] = entry;
+  }
+  return out;
+}
 
-// What trust covers: the config file and every file inside the project that a server's command or
-// arguments name, so a change to a server script in the repository needs trust again.
+// What trust covers: the config file, the definitions it imports, and every file inside the project
+// that a stdio server's command or arguments name, so a change to any of them needs trust again.
 function trustHash(project, text) {
   const config = JSON.parse(text);
+  const servers = allServers(project, config);
   const parts = [text];
-  for (const spec of Object.values(config.servers || {}))
+  for (const [name, { spec, from }] of Object.entries(servers)) {
+    if (from) parts.push(`import\0${name}\0${from}\0${JSON.stringify(spec)}`);
+    if (kind(spec) !== "stdio") continue;
     for (const part of [spec.command, ...(spec.args || [])]) {
       if (typeof part !== "string") continue;
       const path = resolve(project, part);
       if (!relative(project, path).startsWith("..") && existsSync(path) && statSync(path).isFile()) parts.push(`${part}\0${readFileSync(path, "utf8")}`);
     }
+  }
   return hash(parts.join("\0\0"));
 }
 
-function checkConfig(config) {
-  for (const [name, spec] of Object.entries(config.servers || {})) {
-    if (!/^[a-z][a-z0-9_]{0,40}$/.test(name) || RESERVED.has(name)) throw new Error(`server name "${name}" must be lowercase letters, digits and _ and not a JavaScript global`);
-    for (const key of Object.keys(spec.env || {})) if (FORBIDDEN_ENV.test(key)) throw new Error(`server ${name} may not set ${key}`);
-  }
+function checkConfig(project, config) {
+  const servers = allServers(project, config);
+  for (const [name, { spec }] of Object.entries(servers)) checkServer(name, spec, RESERVED);
+  return servers;
 }
 
 function readTrust() {
@@ -99,11 +119,16 @@ function loadConfig(project) {
   const path = configPath(project);
   if (!existsSync(path)) return { servers: {}, readOnly: {}, requireApproval: {} };
   const text = readFileSync(path, "utf8");
-  if (readTrust()[realpathSync(project)] !== trustHash(realpathSync(project), text))
-    throw new Error(`${path} is not trusted in its current form. The user reviews it and runs, in their own terminal: node "${join(HERE, "runner.mjs")}" trust --project "${project}"`);
+  const real = realpathSync(project);
+  if (readTrust()[real] !== trustHash(real, text))
+    throw new Error(`${path} is not trusted in its current form (or a server it imports has changed). The user reviews it and runs, in their own terminal: node "${join(HERE, "runner.mjs")}" trust --project "${project}"`);
   const config = JSON.parse(text);
-  checkConfig(config);
-  return { servers: config.servers || {}, readOnly: config.readOnly || {}, requireApproval: config.requireApproval || {} };
+  const servers = Object.fromEntries(Object.entries(checkConfig(real, config)).map(([name, { spec }]) => [name, spec]));
+  return { servers, readOnly: config.readOnly || {}, requireApproval: config.requireApproval || {} };
+}
+
+export function isEnabled(project) {
+  return existsSync(configPath(project));
 }
 
 function cmdTrust(project) {
@@ -111,19 +136,16 @@ function cmdTrust(project) {
   if (!existsSync(path)) throw new Error(`there is no ${path}`);
   const text = readFileSync(path, "utf8");
   const config = JSON.parse(text);
-  checkConfig(config);
-  process.stdout.write(`Trusting ${path}. It will run these commands on this machine:\n`);
-  for (const [name, spec] of Object.entries(config.servers || {})) {
-    process.stdout.write(`  ${name}: ${[spec.command, ...(spec.args || [])].join(" ")}\n`);
-    for (const [key, value] of Object.entries(spec.env || {}))
-      process.stdout.write(`      ${key} = ${typeof value === "string" && value.startsWith("$") ? `your ${value.slice(1)}` : JSON.stringify(value)}\n`);
-  }
-  for (const [name, patterns] of Object.entries(config.readOnly || {})) process.stdout.write(`  ${name}: tools allowed without approval: ${patterns.join(", ")}\n`);
+  const real = realpathSync(project);
+  const servers = checkConfig(real, config);
+  write(`Trusting ${path}. Scripts will be able to call these servers, run on or reached from this machine:\n`);
+  for (const [name, { spec, from }] of Object.entries(servers)) write(`${describe(name, spec, from).join("\n")}\n`);
+  for (const [name, patterns] of Object.entries(config.readOnly || {})) write(`  ${name}: tools allowed without approval: ${patterns.join(", ")}\n`);
   const trust = readTrust();
-  trust[realpathSync(project)] = trustHash(realpathSync(project), text);
+  trust[real] = trustHash(real, text);
   mkdirSync(dirname(trustFile()), { recursive: true });
   writeFileSync(trustFile(), `${JSON.stringify(trust, null, 2)}\n`, { mode: 0o600 });
-  process.stdout.write(`Recorded in ${trustFile()}. Any change to the file, or to a server file in the project it names, needs trust again.\n`);
+  write(`Recorded in ${trustFile()}. Any change to the file, to a server it imports, or to a server file in the project it names, needs trust again.\n`);
   return 0;
 }
 
@@ -169,10 +191,6 @@ function trackerCommand(args) {
 
 // ---------- servers and processes ----------
 
-function serverEnv(env = {}) {
-  return Object.fromEntries(Object.entries(env).map(([k, v]) => [k, typeof v === "string" && v.startsWith("$") ? process.env[v.slice(1)] ?? "" : String(v)]));
-}
-
 const children = new Set();
 // Kill a process and everything it started (an npx wrapper, for example): each child runs in its
 // own process group.
@@ -203,8 +221,12 @@ function serverPool(project, config) {
     async get(name) {
       if (!config.servers[name]) throw new Error(`no server named ${name} in .adlc/codemode.json`);
       if (!live.has(name)) {
-        const spec = config.servers[name];
-        live.set(name, connectStdio(name, { command: spec.command, args: spec.args, env: serverEnv(spec.env), cwd: project, track: (c) => children.add(c) }));
+        // Variables are filled in here, in the trusted runner, and never reach the script.
+        const conn = Promise.resolve().then(() => connection(name, config.servers[name]));
+        live.set(
+          name,
+          conn.then((c) => (c.type === "http" ? connectHttp(name, { url: c.url, headers: c.headers }) : connectStdio(name, { command: c.command, args: c.args, env: c.env, cwd: project, track: (child) => children.add(child) }))),
+        );
       }
       return live.get(name);
     },
@@ -294,7 +316,7 @@ async function cmdTypes(project) {
   } finally {
     await pool.closeAll();
   }
-  process.stdout.write(out.join("\n"));
+  write(out.join("\n"));
   return 0;
 }
 
@@ -432,26 +454,30 @@ async function cmdRun(project, scriptArg, flags) {
   const serverMemory = [];
   for (const [name, p] of pool.live) {
     const client = await p.catch(() => null);
-    if (client) serverMemory.push(`${name} ${mb(rss(client.pid))}`);
+    if (client) serverMemory.push(`${name} ${client.pid ? mb(rss(client.pid)) : "remote"}`);
   }
   await pool.closeAll();
   for (const c of children) killTree(c);
   // A script waiting for approval is kept, so it can run again unchanged once the user approves.
   if (!flags.keep && !needed) rmSync(script, { force: true });
 
-  process.stdout.write(output.length > OUTPUT_LIMIT ? `${output.slice(0, OUTPUT_LIMIT)}\n[output cut at ${OUTPUT_LIMIT} characters]\n` : output);
-  if (outcome !== "done" || exitCode !== 0) process.stdout.write(`\nScript ${outcome === "done" ? `exited with ${exitCode}` : outcome}.\n${errors.trim()}\n`);
+  write(output.length > OUTPUT_LIMIT ? `${output.slice(0, OUTPUT_LIMIT)}\n[output cut at ${OUTPUT_LIMIT} characters]\n` : output);
+  if (outcome !== "done" || exitCode !== 0) write(`\nScript ${outcome === "done" ? `exited with ${exitCode}` : outcome}.\n${errors.trim()}\n`);
   if (needed) {
-    process.stdout.write(`\nThe script was kept at ${script} for another run once the user approves ${needed}.\n`);
-    if (done.length) process.stdout.write(`These approved changes already ran and would run again: ${done.join(", ")}\n`);
+    write(`\nThe script was kept at ${script} for another run once the user approves ${needed}.\n`);
+    if (done.length) write(`These approved changes already ran and would run again: ${done.join(", ")}\n`);
   }
   if (flags.stats)
-    process.stdout.write(`\n[code mode] ${calls} call(s); script process ${mb(peakHost)} (measured by ps; unknown inside a sandbox that hides processes); runner ${mb(process.memoryUsage().rss)}${serverMemory.length ? `; servers ${serverMemory.join(", ")}` : ""}\n${log.map((l) => `  ${l}`).join("\n")}\n`);
+    write(`\n[code mode] ${calls} call(s); script process ${mb(peakHost)} (measured by ps; unknown inside a sandbox that hides processes); runner ${mb(process.memoryUsage().rss)}${serverMemory.length ? `; servers ${serverMemory.join(", ")}` : ""}\n${log.map((l) => `  ${l}`).join("\n")}\n`);
   return outcome === "done" && exitCode === 0 && !needed ? 0 : 1;
 }
 
-export async function main(argv, { trustFile: overrideTrust } = {}) {
+// Options for code that imports the runner (tests, and the MCP server): trustFile and claudeJson move
+// the trust record and the Claude Code config for tests; out receives the output instead of stdout.
+export async function main(argv, { trustFile: overrideTrust, claudeJson, out } = {}) {
   trustFileOverride = overrideTrust || null;
+  setClaudeJsonPath(claudeJson || null);
+  write = out || ((text) => process.stdout.write(text));
   const { command, flags, positional } = parseArgs(argv);
   const project = resolve(flags.project || process.cwd());
   try {
@@ -460,10 +486,10 @@ export async function main(argv, { trustFile: overrideTrust } = {}) {
     if (command === "trust") return cmdTrust(project);
     if (command === "types") return await cmdTypes(project);
     if (command === "run") return await cmdRun(project, positional[0], flags);
-    process.stdout.write("usage: runner.mjs trust | types | run <script.ts> [--approve server.tool,...] [--timeout s] [--max-calls n] [--keep] [--stats]\n");
+    write("usage: runner.mjs trust | types | run <script.ts> [--approve server.tool,...] [--timeout s] [--max-calls n] [--keep] [--stats]\n");
     return 1;
   } catch (error) {
-    process.stdout.write(`Code Mode: ${error.message}\n`);
+    write(`Code Mode: ${error.message}\n`);
     return 1;
   }
 }

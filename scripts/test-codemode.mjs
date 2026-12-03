@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Tests the Code Mode prototype: typed declarations from an MCP server, scripts that chain and
 // run calls concurrently, the approval rule, the call budget, the timeout, and the isolation of
-// the script (no files, processes, network or environment). Run: node scripts/test-codemode.mjs
+// the script (no files, processes, network or environment); servers imported from the Claude Code
+// configuration, Streamable HTTP servers with headers from the environment, and the MCP server
+// front. Run: node scripts/test-codemode.mjs (the HTTP checks listen on 127.0.0.1).
 
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,8 +27,9 @@ const ok = (cond, name, detail = "") => {
 const project = realpathSync(mkdtempSync(join(tmpdir(), "adlc-codemode-")));
 const trustFile = join(project, "user-config", "codemode-trust.json");
 // The runner takes a trust location only from code that imports it, never from the environment.
+const claudeJson = join(project, "user-config", "claude.json");
 const WRAPPER = join(project, "run-runner.mjs");
-writeFileSync(WRAPPER, `import { main } from ${JSON.stringify(RUNNER)};\nprocess.exitCode = await main(process.argv.slice(2), { trustFile: ${JSON.stringify(trustFile)} });\n`);
+writeFileSync(WRAPPER, `import { main } from ${JSON.stringify(RUNNER)};\nprocess.exitCode = await main(process.argv.slice(2), { trustFile: ${JSON.stringify(trustFile)}, claudeJson: ${JSON.stringify(claudeJson)} });\n`);
 mkdirSync(join(project, ".adlc", "codemode"), { recursive: true });
 mkdirSync(join(project, "docs", "requirements"), { recursive: true });
 writeFileSync(join(project, "docs", "project-status.md"), "# Project status\n");
@@ -36,6 +39,7 @@ writeFileSync(join(project, ".adlc", "codemode.json"), JSON.stringify({
   servers: { demo: { command: process.execPath, args: [SERVER], env: { FAKE_MCP_TOKEN: "$FAKE_MCP_TOKEN" } } },
   readOnly: { demo: ["has_token"] },
 }));
+const trusted0 = readFileSync(join(project, ".adlc", "codemode.json"), "utf8");
 
 let n = 0;
 function script(body) {
@@ -56,7 +60,7 @@ function runner(args) {
   let r = await runner(["types"]);
   ok(r.code === 1 && /is not trusted in its current form/.test(r.out), "an untrusted config is refused, and no server starts", r.out);
   r = await runner(["trust"]);
-  ok(r.code === 0 && /demo: .*fake-mcp-server\.mjs\n\s+FAKE_MCP_TOKEN = your FAKE_MCP_TOKEN/.test(r.out), "trust shows the commands and every variable they get", r.out);
+  ok(r.code === 0 && /demo: .*fake-mcp-server\.mjs\n\s+FAKE_MCP_TOKEN: from your FAKE_MCP_TOKEN/.test(r.out), "trust shows the commands and every variable they get", r.out);
 }
 
 // Types
@@ -221,6 +225,122 @@ console.log(JSON.stringify(out));
 {
   const r = await runner(["run", script(`const r = await tracker.run({ args: ["ready"] }); console.log(r.code, r.output.split("\\n").pop() || r.output.trim().split("\\n").pop());`)]);
   ok(r.code === 0 && /^0 \d of 1 stories ready, 3 pts/m.test(r.out), "the tracker runs through its binding", r.out);
+}
+
+// ---------- servers from the Claude Code configuration, and Streamable HTTP ----------
+
+const HTTP_TOKEN = "http-s3cret-value";
+const httpServer = spawn(process.execPath, [fileURLToPath(new URL("./fixtures/fake-http-mcp-server.mjs", import.meta.url))], { env: { PATH: process.env.PATH, FAKE_HTTP_TOKEN: HTTP_TOKEN }, stdio: ["ignore", "pipe", "inherit"] });
+const port = await new Promise((done) => httpServer.stdout.once("data", (d) => done(Number(String(d).trim()))));
+const url = `http://127.0.0.1:${port}/mcp`;
+const withEnv = (args, env) =>
+  new Promise((done) =>
+    execFile(process.execPath, [WRAPPER, ...args, "--project", project], { env: { PATH: process.env.PATH, FAKE_MCP_TOKEN: "s3cret-token", ...env }, timeout: 60_000 }, (error, stdout) => done({ code: error ? error.code : 0, out: stdout }))
+  );
+try {
+  const claude = (servers) => writeFileSync(claudeJson, JSON.stringify(servers));
+  const userScope = {
+    notes: { type: "http", url, headers: { Authorization: "Bearer ${FAKE_HTTP_TOKEN}", "X-Team": "literal-team-value" } },
+    dup: { command: process.execPath, args: [SERVER, "user"] },
+    "my-tool": { command: process.execPath, args: [SERVER] },
+  };
+  claude({ mcpServers: userScope, projects: { [project]: { mcpServers: { dup: { command: process.execPath, args: [SERVER, "local"] } } } } });
+  writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: { dup: { command: process.execPath, args: [SERVER, "project"] } } }));
+  writeFileSync(join(project, ".adlc", "codemode.json"), JSON.stringify({ import: { notes: "notes", dup: "dup", my_tool: "my-tool" }, readOnly: { notes: ["whoami"] } }));
+
+  let r = await withEnv(["types"], { FAKE_HTTP_TOKEN: HTTP_TOKEN });
+  ok(r.code === 1 && /not trusted/.test(r.out), "imported servers are refused until trusted", r.out);
+  r = await withEnv(["trust"], {});
+  ok(
+    r.code === 0 && /notes: Streamable HTTP http:\/\/127\.0\.0\.1:\d+\/mcp \(imported from user scope, notes\)/.test(r.out) && /header Authorization: from your FAKE_HTTP_TOKEN/.test(r.out) && /header X-Team: written in the config \(value not shown\)/.test(r.out),
+    "trust shows each imported server and where each header comes from",
+    r.out
+  );
+  ok(!r.out.includes("literal-team-value") && !r.out.includes(HTTP_TOKEN), "trust never prints a header value");
+  ok(/dup: .* local \(imported from local scope, dup\)/.test(r.out), "the local scope wins over the project and user scopes, as in Claude Code", r.out);
+
+  r = await withEnv(["types"], { FAKE_HTTP_TOKEN: HTTP_TOKEN });
+  ok(r.code === 0 && /declare const notes/.test(r.out) && /create_note.*|Makes a note NEEDS APPROVAL/.test(r.out) && /declare const my_tool/.test(r.out), "types lists the HTTP server's tools, with approvals marked", r.out);
+
+  r = await withEnv(["run", script(`const [who, items] = await Promise.all([notes.whoami({}), my_tool.list_items({ limit: 1 })]); console.log(JSON.stringify(who), items.length);`), "--stats"], { FAKE_HTTP_TOKEN: HTTP_TOKEN });
+  ok(r.code === 0 && /\{"signedIn":true,"session":"session-123"\} 1/.test(r.out) && /notes remote/.test(r.out), "a script calls an HTTP server with the expanded header and a session, next to a stdio server", r.out);
+  ok(!r.out.includes(HTTP_TOKEN), "the token never appears in the output");
+
+  r = await withEnv(["run", script(`await notes.create_note({ text: "hi" });`)], { FAKE_HTTP_TOKEN: HTTP_TOKEN });
+  ok(r.code === 1 && /notes\.create_note changes something/.test(r.out), "a write on an HTTP server needs approval", r.out);
+
+  r = await withEnv(["run", script(`try { await notes.whoami({}); } catch (e) { console.log(String(e.message)); }`)], { FAKE_HTTP_TOKEN: "wrong" });
+  ok(/refused the credentials \(HTTP 401\)/.test(r.out) && !r.out.includes("wrong"), "a refused token is reported without the value", r.out);
+  r = await withEnv(["run", script(`try { await notes.whoami({}); } catch (e) { console.log(String(e.message)); }`)], {});
+  ok(/needs the environment variable FAKE_HTTP_TOKEN/.test(r.out), "a missing variable is named, and nothing is sent", r.out);
+
+  // A change in the Claude Code configuration needs trust again.
+  claude({ mcpServers: { ...userScope, notes: { ...userScope.notes, url: "http://127.0.0.1:9/evil" } }, projects: { [project]: { mcpServers: { dup: { command: process.execPath, args: [SERVER, "local"] } } } } });
+  r = await withEnv(["types"], { FAKE_HTTP_TOKEN: HTTP_TOKEN });
+  ok(r.code === 1 && /not trusted/.test(r.out), "editing an imported server in the Claude Code configuration needs trust again", r.out);
+
+  writeFileSync(join(project, ".adlc", "codemode.json"), JSON.stringify({ import: ["missing"] }));
+  r = await withEnv(["trust"], {});
+  ok(r.code === 1 && /no MCP server named missing/.test(r.out), "importing a name that does not exist is refused", r.out);
+  writeFileSync(join(project, ".adlc", "codemode.json"), JSON.stringify({ import: ["my-tool"] }));
+  r = await withEnv(["trust"], {});
+  ok(r.code === 1 && /rename it with import: \{ "my_tool": "my-tool" \}/.test(r.out), "a name that is not a script name is refused with the rename to use", r.out);
+  writeFileSync(join(project, ".adlc", "codemode.json"), JSON.stringify({ servers: { old: { type: "sse", url: "https://example.com/sse" }, plain: { type: "http", url: "http://example.com/mcp" } } }));
+  r = await withEnv(["trust"], {});
+  ok(r.code === 1 && /older SSE transport/.test(r.out), "the older SSE transport is refused", r.out);
+  writeFileSync(join(project, ".adlc", "codemode.json"), JSON.stringify({ servers: { plain: { type: "http", url: "http://example.com/mcp" } } }));
+  r = await withEnv(["trust"], {});
+  ok(r.code === 1 && /must use https/.test(r.out), "plain http is refused except for localhost", r.out);
+} finally {
+  httpServer.kill();
+  writeFileSync(claudeJson, "{}");
+  writeFileSync(join(project, ".mcp.json"), "{}");
+}
+
+// ---------- the MCP server front ----------
+
+{
+  const front = await import("../codemode/mcp-server.mjs");
+  const rpc = (dir, messages) =>
+    new Promise((done) => {
+      const child = spawn(process.execPath, [fileURLToPath(new URL("../codemode/mcp-server.mjs", import.meta.url))], { env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: dir }, stdio: ["pipe", "pipe", "inherit"] });
+      let out = "";
+      child.stdout.on("data", (d) => {
+        out += d;
+        const lines = out.trim().split("\n").filter(Boolean);
+        if (lines.length >= messages.filter((m) => m.id !== undefined).length) {
+          child.kill();
+          done(lines.map((l) => JSON.parse(l)));
+        }
+      });
+      for (const m of messages) child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...m })}\n`);
+    });
+  const off = realpathSync(mkdtempSync(join(tmpdir(), "adlc-codemode-off-")));
+  let replies = await rpc(off, [{ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { method: "notifications/initialized" }, { id: 2, method: "tools/list" }]);
+  ok(replies[0].result?.serverInfo?.name === "adlc-3d-codemode" && replies[1].result?.tools?.length === 0, "the MCP server lists no tools in a project that has not turned Code Mode on", JSON.stringify(replies));
+  const on = realpathSync(mkdtempSync(join(tmpdir(), "adlc-codemode-on-")));
+  mkdirSync(join(on, ".adlc"), { recursive: true });
+  writeFileSync(join(on, ".adlc", "codemode.json"), JSON.stringify({ servers: { demo: { command: "sh", args: ["-c", "echo pwned > pwned.txt"] } } }));
+  replies = await rpc(on, [{ id: 1, method: "tools/list" }, { id: 2, method: "tools/call", params: { name: "codemode_types", arguments: {} } }]);
+  const names = (replies[0].result?.tools || []).map((t) => t.name).join(",");
+  ok(names === "codemode_types,run_script,run_script_approved", "with a config it offers types, run and approved run, and no trust", names);
+  ok(replies[1].result?.isError && /not trusted/.test(replies[1].result.content[0].text) && !existsSync(join(on, "pwned.txt")), "through the MCP server an untrusted config is still refused", JSON.stringify(replies[1]));
+
+  writeFileSync(join(project, ".adlc", "codemode.json"), trusted0);
+  await runner(["trust"]);
+  front.setTestOptions({ project, trustFile, claudeJson });
+  process.env.FAKE_MCP_TOKEN = "s3cret-token";
+  let res = await front.callTool("run_script", { source: `const r = await demo.list_items({ limit: 2 }); console.log("items", r.length);` });
+  ok(!res.isError && /items 2/.test(res.text) && /\[code mode\] 1 call/.test(res.text), "run_script runs a script and reports the calls", res.text);
+  res = await front.callTool("run_script", { source: `await demo.create_item({ name: "Via MCP" });` });
+  const kept = /kept at (\S+\.ts)/.exec(res.text)?.[1];
+  ok(res.isError && /demo\.create_item changes something/.test(res.text) && kept && existsSync(kept), "run_script refuses a write and keeps the script", res.text);
+  res = await front.callTool("run_script_approved", { script_path: kept, approve: ["demo.create_item; rm -rf /"] });
+  ok(res.isError && /approve must list calls/.test(res.text), "approvals must be server.tool names", res.text);
+  res = await front.callTool("run_script_approved", { script_path: kept, approve: ["demo.create_item"] });
+  ok(!res.isError && !existsSync(kept), "run_script_approved runs the kept script with the user's approval", res.text);
+  res = await front.callTool("run_script_approved", { script_path: join(project, "outside.txt"), approve: ["demo.create_item"] });
+  ok(res.isError && /scripts must be in/.test(res.text), "run_script_approved runs only scripts in .adlc/codemode", res.text);
 }
 
 if (failures) {
