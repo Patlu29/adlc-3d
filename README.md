@@ -1,6 +1,8 @@
-# ADLC 3D
+# adlc
 
-A Claude Code plugin that builds 3D web applications with a team of specialist agents, run as an Agentic Development Life Cycle (ADLC). A Tech Lead takes an idea through seven phases, with your approval of the scope, the design and the release, an evidence check on every phase, and a feedback loop that turns what was learned into the next iteration. Every story, backlog item, bug and agent task can be tracked as a card in ClickUp or on a local board, and each iteration lives on its own branch with one pull request.
+> **5.0 beta.** This plugin was called `adlc-3d` up to 4.7. The 3D web team is still built in; stack packs (starting with `adlc-pack-python`) add other stacks. See [Upgrading from adlc-3d](#upgrading-from-adlc-3d).
+
+A Claude Code plugin that builds 3D web applications, and through stack packs other software, with a team of specialist agents, run as an Agentic Development Life Cycle (ADLC). A Tech Lead takes an idea through seven phases, with your approval of the scope, the design and the release, an evidence check on every phase, and a feedback loop that turns what was learned into the next iteration. Every story, backlog item, bug and agent task can be tracked as a card in ClickUp or on a local board, and each iteration lives on its own branch with one pull request.
 
 The default stack is Vite, React, TypeScript, React Three Fiber, drei and zustand, tested with Vitest and Playwright.
 
@@ -11,8 +13,26 @@ claude plugin marketplace add <path-or-repository-of-this-plugin>
 ```
 
 ```bash
-claude plugin install adlc-3d@prakash-plugins
+claude plugin install adlc@prakash-plugins
 ```
+
+### Upgrading from adlc-3d
+
+Commands are now `/adlc:build`, `/adlc:change`, `/adlc:incident`, `/adlc:status` and `/adlc:research`. Projects, their `docs/` files, settings lines and run logs carry over unchanged.
+
+```bash
+claude plugin marketplace update prakash-plugins
+```
+
+```bash
+claude plugin uninstall adlc-3d@prakash-plugins
+```
+
+```bash
+claude plugin install adlc@prakash-plugins
+```
+
+Do not enable `adlc-3d` and `adlc` together: their hooks and agents would both run, and adlc warns at the start of a session when it sees both. To stay on 4.7 for now, keep `adlc-3d@prakash-plugins` installed; the marketplace keeps it pinned to 4.7.0. Notifications now start with `[adlc]` instead of `[adlc-3d]`; update any channel filter that matched the old text. `ADLC_HOOKS=off` replaces `ADLC3D_HOOKS=off`, which still works.
 
 Upgrading from `application-builder` 2.x: the plugin was renamed in 3.0.0, so remove the old one and install the new name.
 
@@ -25,17 +45,17 @@ claude plugin uninstall application-builder@prakash-plugins
 ```
 
 ```bash
-claude plugin install adlc-3d@prakash-plugins
+claude plugin install adlc@prakash-plugins
 ```
 
-The old command `/application-builder:build-3d-app` is now `/adlc-3d:build`. Projects already built with the old name continue to work; their `docs/` files are unchanged.
+The old command `/application-builder:build-3d-app` is now `/adlc:build`. Projects already built with the old name continue to work; their `docs/` files are unchanged.
 
 ## Use
 
 Start a build from an idea:
 
 ```text
-/adlc-3d:build A product viewer for a desk lamp where shoppers can rotate it and change the shade colour
+/adlc:build A product viewer for a desk lamp where shoppers can rotate it and change the shade colour
 ```
 
 The Tech Lead checks your environment, agrees the project folder, then runs the lifecycle:
@@ -58,10 +78,10 @@ At the start, the Tech Lead also asks which tracker to use and whether it may co
 
 | Command | Use it to |
 |---|---|
-| `/adlc-3d:build <idea>` | Start a new application, or resume an iteration that is in progress |
-| `/adlc-3d:change <request>` | Start a new iteration on an existing app from a change request, bug, performance problem or backlog item. It analyses the impact and runs only the phases the change needs |
-| `/adlc-3d:incident <what is happening>` | Handle a production fault: record and triage it, mitigate with your approval for every rollback or deploy, fix it in a hotfix iteration, and write the postmortem |
-| `/adlc-3d:status` | See the current iteration and phase, approvals, open questions, bugs, what is not verified and the next step. Read-only |
+| `/adlc:build <idea>` | Start a new application, or resume an iteration that is in progress |
+| `/adlc:change <request>` | Start a new iteration on an existing app from a change request, bug, performance problem or backlog item. It analyses the impact and runs only the phases the change needs |
+| `/adlc:incident <what is happening>` | Handle a production fault: record and triage it, mitigate with your approval for every rollback or deploy, fix it in a hotfix iteration, and write the postmortem |
+| `/adlc:status` | See the current iteration and phase, approvals, open questions, bugs, what is not verified and the next step. Read-only |
 
 The lifecycle state is kept in `docs/project-status.md`, so a new session picks up where the last one stopped.
 
@@ -114,7 +134,7 @@ From 3.2.0 the plugin ships two hooks that run on every Write and Edit while the
 - **One hook only records.** From 4.3.0 a run log hook notes each delegation to one of the plugin's agents (agent, cards, iteration and phase, tokens, time and tool uses, never the prompt or reply) in `docs/metrics/runs.jsonl`. Add `Metrics: off` to `docs/project-status.md` to stop it
 - **They cover shell commands only for ClickUp.** A Bash hook blocks adding approvers, calling the ClickUp API directly and reading the token or webhook URLs. An agent could still write a file through Bash; the agents are told not to, and the pipeline's secret scan is the backstop
 
-To switch them off for one project, add a line `Hooks: off` to `docs/project-status.md`. To switch them off for a session, start Claude Code with `ADLC3D_HOOKS=off`.
+To switch them off for one project, add a line `Hooks: off` to `docs/project-status.md`. To switch them off for a session, start Claude Code with `ADLC_HOOKS=off` (`ADLC3D_HOOKS=off` from before 5.0 also works).
 
 ## Cards and ClickUp
 
@@ -186,7 +206,7 @@ From 4.2.0:
 - **Release versions.** Each release gets a semantic version (patch for a fix, minor for a feature, major for a breaking change), agreed at the release approval and kept in `docs/project-status.md`. In ClickUp it is a Milestone card `REL-<version>` with its cards tagged `release-<version>`; the changelog entry is drafted from the documents
 - **Environments and UAT.** The pipeline has preview, staging and production. After you merge, the Tech Lead deploys to staging with your approval, QA checks the staging build, and you sign off UAT (or a named UAT approver does in ClickUp, for that exact build). Production gets the build UAT approved, on a separate approval, then the release is tagged. A rollback section in `docs/deployment.md` says how to put the last good release back
 - **Security engineer.** Threat models the design and reviews security before release whenever auth, uploads, data, headers, dependencies or third-party hosts change, and always for a new app
-- **Incidents.** `/adlc-3d:incident` records the fault in `docs/incidents/INC-<n>.md`, triages severity (sev1 and sev2 always stop for you), mitigates with your approval for each rollback or deploy, fixes the cause in a hotfix iteration that pauses any open one, and ends with a blameless postmortem whose actions go to the backlog
+- **Incidents.** `/adlc:incident` records the fault in `docs/incidents/INC-<n>.md`, triages severity (sev1 and sev2 always stop for you), mitigates with your approval for each rollback or deploy, fixes the cause in a hotfix iteration that pauses any open one, and ends with a blameless postmortem whose actions go to the backlog
 
 ## Metrics, autonomy and evals
 
@@ -204,7 +224,7 @@ From 4.5.0 a deployed app is watched in production, with the `monitoring` skill:
 - **Synthetic check.** An hourly workflow runs the deployed spec against production in a read-only job; a separate job with only `issues: write` opens one `alert` issue after two failures in a row, with a fixed message, and closes it on recovery
 - **Client monitoring** (only if you choose a provider at design approval): errors deduplicated and capped per session, WebGL context loss, time to first frame, frame-time buckets, release from the state file and environment from the hostname, previews silent, hidden source maps
 - **Privacy built in.** A collection notice, the country data is stored in, retention, no session replay, no personal data, no query strings, no GPU names, and performance data behind consent where your jurisdiction needs it. Get the notice reviewed
-- **Incidents from alerts.** `/adlc-3d:incident #<alert issue>` records `Detected by:` and `Started:`; the metrics report adds time to detect and who found each incident
+- **Incidents from alerts.** `/adlc:incident #<alert issue>` records `Detected by:` and `Started:`; the metrics report adds time to detect and who found each incident
 
 ## Branches and pull requests
 

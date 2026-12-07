@@ -11,7 +11,7 @@ You are the Tech Lead. Something is wrong in production, and the user needs it c
 
 What the user reported: $ARGUMENTS
 
-**First, load the `adlc-3d:lifecycle` skill with the Skill tool**, then `adlc-3d:card-tracking` and `adlc-3d:git-flow`. The lifecycle has the Incident route and the gates; card-tracking has the tracker commands and notifications; git-flow has branches and tags.
+**First, load the `adlc:lifecycle` skill with the Skill tool**, then `adlc:card-tracking` and `adlc:git-flow`. The lifecycle has the Incident route and the gates; card-tracking has the tracker commands and notifications; git-flow has branches and tags.
 
 ## 1. Record it
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// adlc-3d tracker: keeps cards in ClickUp (or a local board) in step with the ADLC documents.
+// adlc tracker: keeps cards in ClickUp (or a local board) in step with the ADLC documents.
 // Run from the project root, or pass --project <dir>. See skills/card-tracking/SKILL.md.
 
 import { execFileSync } from "node:child_process";
@@ -26,7 +26,7 @@ const DECISION_PHRASE = /^[\s*_>#`~-]*(approve[sd]?|reject(?:ed)?)\s+(?:a[123]|u
 const NOTIFY_EVENTS = { approval: "Approval needed", blocked: "Blocked, needs a decision", released: "Release approved", closed: "Iteration closed", incident: "Incident" };
 const MINIMAL_NOTE_LIMIT = 280;
 
-const USAGE = `adlc-3d tracker
+const USAGE = `adlc tracker
 
   init --provider clickup --list <list id> [--content full|minimal] [--force]
   init --provider github --repo <owner/name> --project-number <n> [--owner <user or org>] [--content full|minimal] [--force]
@@ -969,7 +969,7 @@ async function cmdNotify(ctx, { flags }) {
   if (!label) throw new UsageError(`--event must be one of ${Object.keys(NOTIFY_EVENTS).join(", ")}`);
   if (!flags.text) throw new UsageError("notify needs --text");
   if (flags.link && !/^https:\/\/[^\s|<>]+$/.test(flags.link)) throw new UsageError("--link must be an https URL");
-  const text = `[adlc-3d] ${label}: ${flags.text}`;
+  const text = `[adlc] ${label}: ${flags.text}`;
   if (config.content === "minimal" && text.length > MINIMAL_NOTE_LIMIT)
     throw new UsageError(`content mode is minimal, so a notification may be at most ${MINIMAL_NOTE_LIMIT} characters`);
   const secret = findSecret(`${text}\n${flags.link || ""}`);
@@ -1106,7 +1106,7 @@ function sprintReportText(ctx, sprint) {
   return renderSprintReport({ ...sprint, reestimates }, ctx.state.cards, { today: localDate(Date.now()), velocityValue: velocity(ctx.state.sprints) });
 }
 
-// Read only with --print, so /adlc-3d:status can use it.
+// Read only with --print, so /adlc:status can use it.
 function cmdSprintReport(ctx, { flags }) {
   requireConfig(ctx);
   ctx.state = loadState(ctx.paths);

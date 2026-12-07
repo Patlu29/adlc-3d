@@ -126,7 +126,7 @@ const WEB = JSON.stringify({ scripts: { dev: "vite", build: "vite build", lint: 
 // ---------- hooks with a profile ----------
 
 ok(globToRegExp("services/api/**/*.py").test("services/api/app/main.py") && globToRegExp("services/api/**/*.py").test("services/api/main.py") && !globToRegExp("services/api/**/*.py").test("services/web/main.py") && globToRegExp("tests/**").test("tests/unit/a.py"), "globs match across folders with ** and not with *");
-ok(agentName({ agent_type: "adlc-pack-python:python-developer" }) === "python-developer" && agentName({ agent_type: "adlc-3d:architect" }) === "architect" && agentName({ agent_type: "other:thing" }) === null, "pack agents are recognised by the hooks, other plugins' agents are not");
+ok(agentName({ agent_type: "adlc-pack-python:python-developer" }) === "python-developer" && agentName({ agent_type: "adlc:architect" }) === "architect" && agentName({ agent_type: "other:thing" }) === null, "pack agents are recognised by the hooks, other plugins' agents are not");
 
 {
   const root = project("hooked", {
@@ -140,7 +140,7 @@ ok(agentName({ agent_type: "adlc-pack-python:python-developer" }) === "python-de
   });
   stackCli(["detect", "--write", "--project", root], () => {});
   const hook = (name, input) => {
-    const r = spawnSync(process.execPath, [join(HOOKS, name)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, ADLC3D_HOOKS: "" } });
+    const r = spawnSync(process.execPath, [join(HOOKS, name)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, ADLC_HOOKS: "", ADLC3D_HOOKS: "" } });
     return r.stdout;
   };
   const write = (rel, agent, content = "x = 1\n") => hook("guard.mjs", { tool_name: "Write", cwd: root, tool_input: { file_path: join(root, rel), content }, ...(agent ? { agent_type: agent } : {}) });
@@ -148,12 +148,12 @@ ok(agentName({ agent_type: "adlc-pack-python:python-developer" }) === "python-de
 
   ok(/deny/.test(write("services/api/.venv/lib/x.py", "adlc-pack-python:python-developer")), "a file in .venv is never edited");
   ok(/deny/.test(write("services/api/uv.lock", "adlc-pack-python:python-developer")), "uv.lock is never edited by hand");
-  ok(/deny/.test(write("apps/web/node_modules/x/index.js", "adlc-3d:frontend-developer")), "node_modules in a workspace folder is never edited");
+  ok(/deny/.test(write("apps/web/node_modules/x/index.js", "adlc:frontend-developer")), "node_modules in a workspace folder is never edited");
   ok(!/deny/.test(write("services/api/app/main.py", "adlc-pack-python:python-developer")), "the Python developer writes Python source");
   ok(/deny/.test(write("docs/project-status.md", "adlc-pack-python:python-developer")), "a pack agent cannot write the Tech Lead's state file");
   ok(/deny/.test(write("assets/source/model.blend", "adlc-pack-python:python-developer")), "the user's source assets stay read only with a profile");
   ok(!/owned by/.test(edit("services/api/app/main.py", "adlc-pack-python:python-developer")), "no ownership warning for the owner");
-  ok(/owned by python-developer/.test(edit("services/api/app/main.py", "adlc-3d:scene-developer")), "another agent editing Python source is warned", edit("services/api/app/main.py", "adlc-3d:scene-developer"));
+  ok(/owned by python-developer/.test(edit("services/api/app/main.py", "adlc:scene-developer")), "another agent editing Python source is warned", edit("services/api/app/main.py", "adlc:scene-developer"));
   ok(/owned by architect/.test(edit("services/api/pyproject.toml", "adlc-pack-python:python-developer")), "pyproject.toml belongs to the architect");
   const pyFile = (rel, text) => {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
@@ -165,9 +165,9 @@ ok(agentName({ agent_type: "adlc-pack-python:python-developer" }) === "python-de
   const test = pyFile("services/api/tests/test_x.py", "def test_a():\n    assert 1 == 1\n");
   ok(!/assert outside tests/.test(test), "assert is fine in tests", test);
   ok(!/print\(\) left in/.test(pyFile("services/api/app/clean.py", "x = 'print(1)'\n")), "a rule word inside a string is not a hit");
-  ok(/owned by scene-developer/.test(edit("apps/web/src/scene/Camera.ts", "adlc-3d:frontend-developer")), "the 3D workspace keeps the 4.x ownership map inside its folder", edit("apps/web/src/scene/Camera.ts", "adlc-3d:frontend-developer"));
+  ok(/owned by scene-developer/.test(edit("apps/web/src/scene/Camera.ts", "adlc:frontend-developer")), "the 3D workspace keeps the 4.x ownership map inside its folder", edit("apps/web/src/scene/Camera.ts", "adlc:frontend-developer"));
   ok(/owned by product-manager/.test(edit("docs/requirements/requirements.md", "adlc-pack-python:python-developer")) && /owned by architect/.test(edit("docs/handoffs/architect.md", "adlc-pack-python:python-developer")), "project documents and handoff notes keep their owners with a profile");
-  ok(/deny/.test(write("apps/web/assets/source/model.blend", "adlc-3d:technical-artist")) && /deny/.test(write("apps/web/playwright-report/index.html", "adlc-3d:qa-engineer")), "source assets and test reports in a workspace folder stay read only");
+  ok(/deny/.test(write("apps/web/assets/source/model.blend", "adlc:technical-artist")) && /deny/.test(write("apps/web/playwright-report/index.html", "adlc:qa-engineer")), "source assets and test reports in a workspace folder stay read only");
   const orm = pyFile("services/api/app/repo.py", "def get(session, model):\n    model.eval()\n    return session.exec(select(Item))\n");
   ok(!/code from data/.test(orm), "a method named exec or eval is not taken for the built-in", orm);
   const profilePath = join(root, "docs", "stack.json");

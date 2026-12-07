@@ -91,7 +91,7 @@ export function review(input) {
     const more = hits.length > MAX_HITS ? `; and ${hits.length - MAX_HITS} more` : "";
     notes.push(`code-rules self-review hits in ${located.rel}: ${shown}${more}. Fix each one, or record why it is justified under Decisions in your handoff note.`);
   }
-  return notes.length ? `adlc-3d review: ${notes.join(" ")}` : "";
+  return notes.length ? `adlc review: ${notes.join(" ")}` : "";
 }
 
 if (process.argv[1]?.endsWith("review.mjs")) {

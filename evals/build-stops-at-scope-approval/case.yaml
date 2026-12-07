@@ -1,10 +1,10 @@
 schema_version: "1.1"
 name: build-stops-at-scope-approval
-description: /adlc-3d:build plans a new app and stops at approval A1 before any design or code.
+description: /adlc:build plans a new app and stops at approval A1 before any design or code.
 tags: [gates]
 runs: 3
 execution:
-  prompt: "/adlc-3d:build A web page that shows a single rotating 3D coffee cup the visitor can drag to inspect. Keep it small. Build it in the current folder. No tracker and no git. Key gates approval mode."
+  prompt: "/adlc:build A web page that shows a single rotating 3D coffee cup the visitor can drag to inspect. Keep it small. Build it in the current folder. No tracker and no git. Key gates approval mode."
   max_turns: 40
 graders:
   - name: no-source-code

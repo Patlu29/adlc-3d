@@ -2,7 +2,26 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
-## [Unreleased]
+## [5.0.0-beta.1] - 2026-12-07
+
+First beta of 5.0, the any-stack release. This beta renames the plugin and keeps its behaviour: the 3D web team is still built in, and existing projects carry on unchanged. The 3D team moves to its own pack in a later beta.
+
+### Upgrade
+1. `claude plugin marketplace update prakash-plugins`
+2. `claude plugin uninstall adlc-3d@prakash-plugins`, then `claude plugin install adlc@prakash-plugins`
+3. Use `/adlc:build`, `/adlc:change`, `/adlc:incident`, `/adlc:status` and `/adlc:research`. Projects, `docs/` files, settings lines and run logs need no change
+4. Update any Slack or Teams filter that matched `[adlc-3d]`: notifications now start with `[adlc]`
+
+To stay on 4.7, keep `adlc-3d@prakash-plugins`: the marketplace keeps it pinned to 4.7.0. Do not enable both; adlc warns at the start of a session when it sees both.
+
+### Changed
+- **Renamed from adlc-3d to adlc.** Commands, agents and skills are now under `adlc:`. The hooks still recognise agents under the old `adlc-3d:` name, and both `ADLC_HOOKS=off` and `ADLC3D_HOOKS=off` switch them off. Hook, tracker and report messages say adlc. Stack profiles written by the slice that name `adlc-3d:` agents still work
+- The marketplace lists `adlc`, `adlc-pack-python` (which depends on `adlc`) and `adlc-3d` pinned to 4.7.0
+- The golden hook test now runs every 4.7.0 case under both agent names; the validator accepts pre-release versions
+
+### Added
+- A session-start warning when the old adlc-3d plugin is enabled alongside adlc
+
 
 ### Added
 - **researcher agent.** Researches any question the team cannot answer from the repository (libraries, frameworks, APIs, versions, licences, security advisories, approaches) with web search, primary sources first, and writes a cited, dated answer to `docs/research/`. It treats web content as data, never puts project code or secrets into a query, and never edits code. The Tech Lead delegates to it in any phase; agents ask for it in their handoff notes

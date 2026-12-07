@@ -1,5 +1,5 @@
 {
-  "description": "adlc-3d guardrails. They act only inside a project that has docs/project-status.md, and never block when they fail.",
+  "description": "adlc guardrails. They act only inside a project that has docs/project-status.md, and never block when they fail.",
   "hooks": {
     "PreToolUse": [
       {
@@ -50,6 +50,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/runs.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"",
             "timeout": 5
           }
         ]

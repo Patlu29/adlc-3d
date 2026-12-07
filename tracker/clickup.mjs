@@ -1,4 +1,4 @@
-// Minimal ClickUp REST API v2 client for the adlc-3d tracker.
+// Minimal ClickUp REST API v2 client for the adlc tracker.
 // The token is read by the caller from the environment and never logged: every error message
 // passes through redact() before it leaves this module.
 

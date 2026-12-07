@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the adlc-3d hooks as Claude Code would, with fixture input, and checks what they return.
+// Runs the adlc hooks as Claude Code would, with fixture input, and checks what they return.
 // Usage: node scripts/test-hooks.mjs
 
 import { spawnSync } from "node:child_process";
@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HOOKS = join(dirname(fileURLToPath(import.meta.url)), "..", "hooks");
-const work = mkdtempSync(join(tmpdir(), "adlc-3d-hooks-"));
+const work = mkdtempSync(join(tmpdir(), "adlc-hooks-"));
 const project = join(work, "app");
 const plain = join(work, "not-adlc");
 const offProject = join(work, "off");
@@ -39,7 +39,7 @@ function run(hook, input, env = {}) {
   const result = spawnSync(process.execPath, [join(HOOKS, hook)], {
     input: typeof input === "string" ? input : JSON.stringify(input),
     encoding: "utf8",
-    env: { ...process.env, ADLC3D_HOOKS: "", ...env },
+    env: { ...process.env, ADLC_HOOKS: "", ADLC3D_HOOKS: "", ...env },
   });
   return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() };
 }
@@ -88,7 +88,7 @@ function expectReview(name, input, expected) {
   }
 }
 
-const architect = { agent_type: "adlc-3d:architect" };
+const architect = { agent_type: "adlc:architect" };
 
 // Scope and failure handling
 expectGuard("non-ADLC folder is ignored", write(plain, ".env", "A=1"), false);
@@ -96,6 +96,8 @@ expectGuard("malformed input fails open", "{not json", false);
 expectGuard("empty input fails open", "", false);
 expectGuard("missing file_path fails open", { tool_name: "Write", tool_input: {} }, false);
 expectGuard("ADLC3D_HOOKS=off disables the guard", write(project, ".env", "A=1"), false, { ADLC3D_HOOKS: "off" });
+expectGuard("ADLC_HOOKS=off disables the guard", write(project, ".env", "A=1"), false, { ADLC_HOOKS: "off" });
+expectGuard("an agent under the pre-5.0 name adlc-3d is still checked", write(project, "docs/incidents/INC-2.md", "x", { agent_type: "adlc-3d:qa-engineer" }), true);
 expectGuard("Hooks: off in project-status disables the guard", write(offProject, ".env", "A=1"), false);
 expectGuard("relative path resolves against cwd", { tool_name: "Write", cwd: project, tool_input: { file_path: "dist/a.js", content: "" } }, true);
 expectGuard("subfolder cwd still finds the project", { tool_name: "Write", cwd: join(project, "src"), tool_input: { file_path: join(project, "dist", "a.js"), content: "" } }, true);
@@ -123,9 +125,9 @@ expectGuard("project-status by a short agent name is blocked", write(project, "d
 expectGuard("lifecycle docs by an agent are blocked", write(project, "docs/lifecycle/traceability.md", "x", architect), true);
 expectGuard("project-status by the Tech Lead is allowed", write(project, "docs/project-status.md"), false);
 expectGuard("lifecycle docs by the Tech Lead are allowed", write(project, "docs/lifecycle/retrospective.md"), false);
-expectGuard("incident records by an agent are blocked", write(project, "docs/incidents/INC-1.md", "x", { agent_type: "adlc-3d:qa-engineer" }), true);
+expectGuard("incident records by an agent are blocked", write(project, "docs/incidents/INC-1.md", "x", { agent_type: "adlc:qa-engineer" }), true);
 expectGuard("incident records by the Tech Lead are allowed", write(project, "docs/incidents/INC-1.md"), false);
-expectGuard("tracker files by an agent are blocked", write(project, "docs/tracker/board.md", "x", { agent_type: "adlc-3d:code-reviewer" }), true);
+expectGuard("tracker files by an agent are blocked", write(project, "docs/tracker/board.md", "x", { agent_type: "adlc:code-reviewer" }), true);
 
 // Secrets in new content
 expectGuard("AWS key is blocked", write(project, "src/config.ts", `const k = "${FAKE.aws}";`), true);
@@ -155,7 +157,7 @@ expectGuard("private key in a test fixture is allowed", write(project, "tests/un
 expectGuard("secret in Edit new_string is blocked", { tool_name: "Edit", cwd: project, tool_input: { file_path: join(project, "src/a.ts"), old_string: "a", new_string: FAKE.aws } }, true);
 expectGuard("secret only in Edit old_string is allowed", { tool_name: "Edit", cwd: project, tool_input: { file_path: join(project, "src/a.ts"), old_string: FAKE.aws, new_string: "process.env.KEY" } }, false);
 expectGuard("secret in MultiEdit edits is blocked", { tool_name: "MultiEdit", cwd: project, tool_input: { file_path: join(project, "src/a.ts"), edits: [{ old_string: "a", new_string: "b" }, { old_string: "c", new_string: FAKE.github }] } }, true);
-expectGuard("ordinary source is allowed", write(project, "src/scene/Scene.tsx", "export function Scene() { return null; }", { agent_type: "adlc-3d:scene-developer" }), false);
+expectGuard("ordinary source is allowed", write(project, "src/scene/Scene.tsx", "export function Scene() { return null; }", { agent_type: "adlc:scene-developer" }), false);
 
 // Review: ownership warnings and code-rules hits
 file(join(project, "src/scene/Camera.ts"), "export const DISTANCE = 5;\n");
@@ -166,25 +168,25 @@ file(join(plain, "src/ui/Panel.tsx"), "console.log('x');\n");
 
 const edit = (root, rel, agent) => ({ tool_name: "Edit", cwd: root, tool_input: { file_path: join(root, rel), old_string: "a", new_string: "b" }, ...(agent ? { agent_type: agent } : {}) });
 
-expectReview("owner editing own path gets no warning", edit(project, "src/scene/Camera.ts", "adlc-3d:scene-developer"), [["owned by", false]]);
-expectReview("another agent's path gets a warning", edit(project, "src/scene/Camera.ts", "adlc-3d:frontend-developer"), [["owned by scene-developer", true]]);
+expectReview("owner editing own path gets no warning", edit(project, "src/scene/Camera.ts", "adlc:scene-developer"), [["owned by", false]]);
+expectReview("another agent's path gets a warning", edit(project, "src/scene/Camera.ts", "adlc:frontend-developer"), [["owned by scene-developer", true]]);
 expectReview("short agent name is recognised", edit(project, "src/scene/Camera.ts", "frontend-developer"), [["owned by scene-developer", true]]);
 expectReview("the Tech Lead gets no ownership warning", edit(project, "src/scene/Camera.ts"), [["owned by", false]]);
-expectReview("performance-optimiser exception", edit(project, "src/scene/Camera.ts", "adlc-3d:performance-optimiser"), [["owned by", false]]);
-expectReview("security-engineer writing its threat model gets no warning", edit(project, "docs/security/threat-model.md", "adlc-3d:security-engineer"), [["owned by", false]]);
-expectReview("security-engineer editing server code gets a warning", edit(project, "src/scene/Camera.ts", "adlc-3d:security-engineer"), [["owned by scene-developer", true]]);
-expectReview("code-reviewer writing its review gets no warning", edit(project, "docs/code-review.md", "adlc-3d:code-reviewer"), [["owned by", false]]);
-expectReview("code-reviewer editing source gets a warning", edit(project, "src/scene/Camera.ts", "adlc-3d:code-reviewer"), [["owned by scene-developer", true]]);
+expectReview("performance-optimiser exception", edit(project, "src/scene/Camera.ts", "adlc:performance-optimiser"), [["owned by", false]]);
+expectReview("security-engineer writing its threat model gets no warning", edit(project, "docs/security/threat-model.md", "adlc:security-engineer"), [["owned by", false]]);
+expectReview("security-engineer editing server code gets a warning", edit(project, "src/scene/Camera.ts", "adlc:security-engineer"), [["owned by scene-developer", true]]);
+expectReview("code-reviewer writing its review gets no warning", edit(project, "docs/code-review.md", "adlc:code-reviewer"), [["owned by", false]]);
+expectReview("code-reviewer editing source gets a warning", edit(project, "src/scene/Camera.ts", "adlc:code-reviewer"), [["owned by scene-developer", true]]);
 file(join(project, "src/monitoring/init.ts"), "export const ready = true;\n");
-expectReview("frontend-developer owns src/monitoring", edit(project, "src/monitoring/init.ts", "adlc-3d:frontend-developer"), [["owned by", false]]);
-expectReview("the scene-developer is warned off src/monitoring", edit(project, "src/monitoring/init.ts", "adlc-3d:scene-developer"), [["owned by frontend-developer", true]]);
-expectReview("own handoff note gets no warning", edit(project, "docs/handoffs/qa-engineer.md", "adlc-3d:qa-engineer"), [["owned by", false]]);
-expectReview("another agent's handoff note gets a warning", edit(project, "docs/handoffs/qa-engineer.md", "adlc-3d:architect"), [["owned by qa-engineer", true]]);
-expectReview("an agent from another plugin is ignored", edit(project, "src/ui/Panel.tsx", "other-plugin:helper"), [["adlc-3d review", false]]);
-expectReview("code-rules hits are listed", edit(project, "src/ui/Panel.tsx", "adlc-3d:frontend-developer"), [["line 2: console.log", true], ["line 3: any type", true], ["eslint-disable without a reason", false]]);
-expectReview("conditional skip with a reason is allowed, bare skip is not, prose in strings is ignored", edit(project, "tests/e2e/deployed.spec.ts", "adlc-3d:qa-engineer"), [["line 1:", false], ["line 2: .skip without a reason", true], ["line 3:", false]]);
-expectReview("non-ADLC folder is ignored", edit(plain, "src/ui/Panel.tsx", "adlc-3d:frontend-developer"), [["adlc-3d review", false]]);
-expectReview("malformed input fails open", "{oops", [["adlc-3d review", false]]);
+expectReview("frontend-developer owns src/monitoring", edit(project, "src/monitoring/init.ts", "adlc:frontend-developer"), [["owned by", false]]);
+expectReview("the scene-developer is warned off src/monitoring", edit(project, "src/monitoring/init.ts", "adlc:scene-developer"), [["owned by frontend-developer", true]]);
+expectReview("own handoff note gets no warning", edit(project, "docs/handoffs/qa-engineer.md", "adlc:qa-engineer"), [["owned by", false]]);
+expectReview("another agent's handoff note gets a warning", edit(project, "docs/handoffs/qa-engineer.md", "adlc:architect"), [["owned by qa-engineer", true]]);
+expectReview("an agent from another plugin is ignored", edit(project, "src/ui/Panel.tsx", "other-plugin:helper"), [["adlc review", false]]);
+expectReview("code-rules hits are listed", edit(project, "src/ui/Panel.tsx", "adlc:frontend-developer"), [["line 2: console.log", true], ["line 3: any type", true], ["eslint-disable without a reason", false]]);
+expectReview("conditional skip with a reason is allowed, bare skip is not, prose in strings is ignored", edit(project, "tests/e2e/deployed.spec.ts", "adlc:qa-engineer"), [["line 1:", false], ["line 2: .skip without a reason", true], ["line 3:", false]]);
+expectReview("non-ADLC folder is ignored", edit(plain, "src/ui/Panel.tsx", "adlc:frontend-developer"), [["adlc review", false]]);
+expectReview("malformed input fails open", "{oops", [["adlc review", false]]);
 
 // Bash guard
 function expectBash(name, command, cwd, shouldDeny) {
@@ -251,8 +253,8 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
     hook_event_name: "PostToolUse",
     tool_name: "Agent",
     cwd: join(project, "src"),
-    tool_input: { subagent_type: "adlc-3d:scene-developer", prompt: "Project: secret idea\nIteration and phase: Iteration 2 (Feature: CR-3), phase 3 Build\nCards: US-7 (CU-86abc12), BUG-2\nYour task: build it", run_in_background: false },
-    tool_response: { status: "completed", agentId: "a1", agentType: "adlc-3d:scene-developer", resolvedModel: "claude-opus-5-5", totalDurationMs: 1200, totalTokens: 5000, totalToolUseCount: 4, usage: { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 30, cache_creation_input_tokens: 40 }, content: [{ type: "text", text: "private reply" }] },
+    tool_input: { subagent_type: "adlc:scene-developer", prompt: "Project: secret idea\nIteration and phase: Iteration 2 (Feature: CR-3), phase 3 Build\nCards: US-7 (CU-86abc12), BUG-2\nYour task: build it", run_in_background: false },
+    tool_response: { status: "completed", agentId: "a1", agentType: "adlc:scene-developer", resolvedModel: "claude-opus-5-5", totalDurationMs: 1200, totalTokens: 5000, totalToolUseCount: 4, usage: { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 30, cache_creation_input_tokens: 40 }, content: [{ type: "text", text: "private reply" }] },
     ...extra,
   });
   const lines = () => { try { return readFileSync(logFile, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
@@ -265,7 +267,7 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   check(JSON.stringify(first.cards) === JSON.stringify(["US-7", "BUG-2"]), "card IDs come from the Cards line, without ClickUp keys");
   check(first.schemaVersion === 1 && typeof first.plugin === "string" && first.plugin.length > 0, "each line carries the schema and plugin version");
   check(!readFileSync(logFile, "utf8").includes("secret idea") && !readFileSync(logFile, "utf8").includes("private reply"), "neither the prompt nor the reply is stored");
-  run("runs.mjs", { hook_event_name: "SubagentStop", cwd: project, agent_id: "a1", agent_type: "adlc-3d:scene-developer", last_assistant_message: "private reply" });
+  run("runs.mjs", { hook_event_name: "SubagentStop", cwd: project, agent_id: "a1", agent_type: "adlc:scene-developer", last_assistant_message: "private reply" });
   check(lines().length === 2 && lines()[1].event === "stop" && !readFileSync(logFile, "utf8").includes("private reply"), "SubagentStop appends a stop event without the reply");
   run("runs.mjs", agentCall({ tool_input: { subagent_type: "general-purpose", prompt: "x" }, tool_response: { status: "completed", agentType: "general-purpose" } }));
   run("runs.mjs", { hook_event_name: "SubagentStop", cwd: project, agent_id: "z", agent_type: "Explore" });
@@ -283,10 +285,10 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
     check(r.code === 0 && r.out === "", `malformed input exits 0 silently: ${bad.slice(0, 20)}`);
   }
   check(lines().length === 2, "malformed input logs nothing");
-  r = run("runs.mjs", agentCall({ tool_response: { status: "async_launched", agentId: "b1" }, tool_input: { subagent_type: "adlc-3d:qa-engineer", prompt: "Cards: US-1", run_in_background: true } }));
+  r = run("runs.mjs", agentCall({ tool_response: { status: "async_launched", agentId: "b1" }, tool_input: { subagent_type: "adlc:qa-engineer", prompt: "Cards: US-1", run_in_background: true } }));
   const bg = lines()[2] || {};
   check(bg.background === true && bg.tokens === null && bg.agent === "qa-engineer", "a background launch is logged with unknown totals");
-  run("runs.mjs", agentCall({ tool_input: { subagent_type: "adlc-3d:devops-engineer", prompt: "Iteration and phase: Iteration 3, phase 10\nCards: REL-1.1.0, US-4, BUG-2." } }));
+  run("runs.mjs", agentCall({ tool_input: { subagent_type: "adlc:devops-engineer", prompt: "Iteration and phase: Iteration 3, phase 10\nCards: REL-1.1.0, US-4, BUG-2." } }));
   const rel = lines()[3] || {};
   check(JSON.stringify(rel.cards) === '["US-4","BUG-2"]' && rel.phase === null, "release versions are not card IDs, and phase 10 is not phase 1");
   run("runs.mjs", agentCall({ tool_input: { subagent_type: "adlc-pack-python:python-developer", prompt: "Cards: US-2" }, tool_response: { status: "completed", agentType: "adlc-pack-python:python-developer" } }));
@@ -318,25 +320,41 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   file(join(none, "docs", "project-status.md"), "# Project status\n");
   const call = (tool, agent, cwd = proj) => run("guard-mcp.mjs", { tool_name: tool, cwd, tool_input: {}, ...(agent ? { agent_type: agent } : {}) }).out;
   const denied = (out) => /"permissionDecision":"deny"/.test(out);
-  check(!denied(call("mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql", "adlc-3d:researcher")), "a connector agent reads a listed connector");
-  check(!denied(call("mcp__plugin_figma_figma__get_design_context", "adlc-3d:ux-ui-designer")), "the designer reads Figma when it is listed");
-  check(denied(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc-3d:product-manager")), "a connector write is refused");
-  check(denied(call("mcp__claude_ai_Atlassian__executeRead", "adlc-3d:researcher")), "a tool that runs something is refused, even when it says read");
-  check(denied(call("mcp__claude_ai_Slack__slack_read_channel", "adlc-3d:researcher")), "a connector not on the line is refused");
+  check(!denied(call("mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql", "adlc:researcher")), "a connector agent reads a listed connector");
+  check(!denied(call("mcp__plugin_figma_figma__get_design_context", "adlc:ux-ui-designer")), "the designer reads Figma when it is listed");
+  check(denied(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc:product-manager")), "a connector write is refused");
+  check(denied(call("mcp__claude_ai_Atlassian__executeRead", "adlc:researcher")), "a tool that runs something is refused, even when it says read");
+  check(denied(call("mcp__claude_ai_Slack__slack_read_channel", "adlc:researcher")), "a connector not on the line is refused");
   const appId = "mcp__80fe2ae4-04da-521d-bda7-7f71b9f9e01c";
-  check(!denied(call(`${appId}__searchJiraIssuesUsingJql`, "adlc-3d:product-manager")) && !denied(call(`${appId}__getConfluencePage`, "adlc-3d:researcher")), "a desktop app connector with an id for a name is matched by its product words");
-  check(denied(call(`${appId}__createJiraIssue`, "adlc-3d:product-manager")), "a desktop app connector write is still refused");
-  check(denied(call(`${appId}__ZohoPeople_getRecords`, "adlc-3d:researcher")) && denied(call("mcp__jirafake__get_x", "adlc-3d:researcher")), "an id-named server for another product is refused, and product words only help id-named servers");
-  check(denied(call("mcp__claude-in-chrome__read_page", "adlc-3d:researcher")) && denied(call("mcp__terminal__read_terminal", "adlc-3d:architect")), "browser and terminal servers are refused");
+  check(!denied(call(`${appId}__searchJiraIssuesUsingJql`, "adlc:product-manager")) && !denied(call(`${appId}__getConfluencePage`, "adlc:researcher")), "a desktop app connector with an id for a name is matched by its product words");
+  check(denied(call(`${appId}__createJiraIssue`, "adlc:product-manager")), "a desktop app connector write is still refused");
+  check(denied(call(`${appId}__ZohoPeople_getRecords`, "adlc:researcher")) && denied(call("mcp__jirafake__get_x", "adlc:researcher")), "an id-named server for another product is refused, and product words only help id-named servers");
+  check(denied(call("mcp__claude-in-chrome__read_page", "adlc:researcher")) && denied(call("mcp__terminal__read_terminal", "adlc:architect")), "browser and terminal servers are refused");
   const listed = join(work, "connectors-browser");
   file(join(listed, "docs", "project-status.md"), "# Project status\n\nConnectors: claude-in-chrome, terminal\n");
-  check(denied(call("mcp__claude-in-chrome__read_page", "adlc-3d:researcher", listed)) && denied(call("mcp__terminal__read_terminal", "adlc-3d:researcher", listed)), "browser and terminal servers are refused even when listed");
-  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc-3d:scene-developer")), "an agent outside the connector list is refused");
+  check(denied(call("mcp__claude-in-chrome__read_page", "adlc:researcher", listed)) && denied(call("mcp__terminal__read_terminal", "adlc:researcher", listed)), "browser and terminal servers are refused even when listed");
+  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc:scene-developer")), "an agent outside the connector list is refused");
   check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc-pack-python:python-developer")), "a pack agent is refused");
-  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc-3d:researcher", none)), "without a Connectors line, agents use none");
+  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc:researcher", none)), "without a Connectors line, agents use none");
   check(call("mcp__claude_ai_Atlassian__createJiraIssue", "") === "" && call("mcp__claude_ai_Atlassian__createJiraIssue", "other-plugin:helper") === "", "the Tech Lead and other plugins' agents are left to Claude Code's permissions");
-  check(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc-3d:researcher", work) === "", "nothing is checked outside an ADLC project");
+  check(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc:researcher", work) === "", "nothing is checked outside an ADLC project");
   check(run("guard-mcp.mjs", "not json").code === 0, "malformed input exits 0");
+}
+
+// ---------- both names enabled (session-start.mjs) ----------
+{
+  const check = (cond, name) => { count += 1; if (!cond) { failures += 1; console.error(`FAIL: ${name}`); } };
+  const home = join(work, "home");
+  const proj = join(work, "both");
+  const start = (cwd) => spawnSync(process.execPath, [join(HOOKS, "session-start.mjs")], { input: JSON.stringify({ hook_event_name: "SessionStart", cwd }), encoding: "utf8", env: { ...process.env, HOME: home } }).stdout;
+  file(join(home, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "adlc@prakash-plugins": true } }));
+  check(start(proj) === "", "no warning when only adlc is enabled");
+  file(join(proj, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "adlc-3d@prakash-plugins": true } }));
+  const out = start(proj);
+  check(/older adlc-3d plugin is also enabled/.test(out) && /"systemMessage"/.test(out), "a warning when adlc-3d is enabled too", out);
+  file(join(proj, ".claude", "settings.local.json"), JSON.stringify({ enabledPlugins: { "adlc-3d@prakash-plugins": false } }));
+  check(start(proj) === "", "a later settings file that disables adlc-3d wins");
+  check(spawnSync(process.execPath, [join(HOOKS, "session-start.mjs")], { input: "nope", encoding: "utf8" }).status === 0, "malformed input exits 0");
 }
 
 rmSync(work, { recursive: true, force: true });
