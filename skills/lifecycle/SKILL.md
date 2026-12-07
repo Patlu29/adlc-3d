@@ -39,6 +39,8 @@ A phase that an iteration does not need is recorded as **Skipped** with the reas
 
 **Monitoring.** A deployed app is watched in production as the monitoring skill describes: service-level objectives are written in Plan, the provider (or none, leaving only the synthetic check) is decided at A2 because it sends visitors' data to a third party, the devops-engineer sets up the `## Monitoring` section and the synthetic check in 6a, the qa-engineer checks in 6b that the deployed site reports, and in phase 7 the Tech Lead records each objective against its target since the release, asking the user for figures only they can see. An alert from the synthetic check is an issue labelled `alert`; `/adlc-3d:incident` turns it into an incident.
 
+**Research.** The researcher runs on request in any phase, when a decision or a task needs facts from outside the repository: a library or framework the team has not used, version behaviour, API limits and pricing pages, standards, licences, security advisories, or a stack no enabled pack covers. The Tech Lead delegates one question at a time with what it is for; the answer is a cited, dated file in `docs/research/` that the asking agent reads. Use it before Design decides on an unfamiliar technology, and whenever an agent's handoff asks for it. It never blocks a gate on its own, and it is recorded as Skipped only when the user asked for research and it was not done.
+
 The security-engineer runs when the iteration touches authentication, uploads or other user data, the content security policy or headers, a new dependency, a new third-party host or a new data flow, and always on a new application. Otherwise record it as Skipped with the reason.
 
 ## Release and deploy
@@ -156,6 +158,7 @@ Sprint: 2, "Share the current view", 2026-11-11 to 2026-11-22, capacity 13 pts
 Notify: slack, approved by the user on 2026-11-02
 Card approvals: on (approvers alex, sam), approved by the user on 2026-11-02
 Autonomy: Bug fix=Autonomous, approved by the user on 2026-11-02
+Connectors: atlassian, figma (read only), approved by the user on 2026-11-02
 Release: 1.3.0 (awaiting merge and deploy)
 
 ## Iterations
@@ -187,6 +190,8 @@ Release: 1.3.0 (awaiting merge and deploy)
 **A paused iteration.** When an incident pauses the open iteration, move its header lines (`Current iteration`, `Current phase`, `Branch`, `Base`, `Sprint`, `Release`) and its phase log, unchanged, into a section `## Paused for INC-<n>` at the end of the file, then open the hotfix iteration in their place. On resume, after the hotfix iteration has closed, move them back and delete the section. Only one iteration is ever paused.
 
 The Iterations table records the approval mode each iteration ran under, and an Outcome of `Released as <version>` when it was released, so the autonomy evidence can match it to its release. The Gate column of Approvals is `A1 scope`, `A2 design`, `A3 release`, `UAT`, `Phase <n> exit` (in Every phase mode), `Exception` or `Floor`, and the Iteration column is the iteration's number alone. The Decision column of Approvals uses exactly `Approved`, `Approved with changes` or `Rejected: <reason>`, one row per decision, so a rejected gate keeps its row when it is later approved. The metrics report counts first-time approvals from these words. `Metrics: off` stops the agent run log for this project.
+
+`Connectors:` lists the user's connectors by product (for example `atlassian`, `jira`, `figma` or `github`; in the Claude desktop app, where connectors are named by an id, the product name is matched against the tool names) that the architect, product-manager, researcher and ux-ui-designer may read for their tasks; a state file without the line, or `none`, means agents use no connectors. Agents never write through a connector, whatever the line says: a change they need goes to the Tech Lead, who makes it with the user's agreement. Only the user adds a connector to the line.
 
 `Tracker:` is `clickup (...)`, `github (...)`, `local` or `none`; a state file without the line means none. `Git:` is the commit consent or `none`. `Branch:` and `Base:` are set when the iteration opens.
 
@@ -247,6 +252,7 @@ Project: <the application in one or two sentences>
 Project folder: <absolute path>
 Iteration and phase: <for example, Iteration 2 (Feature: CR-3), phase 3 Build>
 Cards: <the IDs and card keys this task serves, for example US-7 (CU-86abc12)>
+Workspace: <with a stack profile: the workspace name and root, for example api (services/api)>
 Your task: <exactly what to produce, and for which stories or requirements>
 Read first: <documents and handoff notes>
 User decisions: <approvals and answers that affect this task>
@@ -255,6 +261,7 @@ Constraints: <environment notes, what not to touch>
 Done means: <the exit criteria this task serves, the checks that must pass and the evidence to report>
 ```
 
+- With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`); that agent's plugin must be enabled. If it is not, tell the user which pack to enable rather than giving the work to an agent without that stack's knowledge
 - Give each agent only its own work; do not ask an agent to edit paths it does not own
 - Quote requests, review findings and bug reports in full instead of summarising them
 - For a fix, include the reproduction steps and the failing check
@@ -272,7 +279,7 @@ An agent's report is a claim. Before accepting it:
 
 1. Read the agent's handoff note in `docs/handoffs/`, including **Verification**, **Not done** and **Open questions**.
 2. Confirm the outputs exist and are not empty or placeholder text.
-3. Where code changed, run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test` and `npm run build` yourself. The product-manager and ux-ui-designer cannot run commands, so if a file of theirs fails the format check, run `npm run format` on that file; formatting is the one edit the Tech Lead makes directly.
+3. Where code changed, run the checks yourself. With a stack profile (`docs/stack.json`), run each changed workspace's `lint`, `formatCheck`, `typecheck`, `test` and `build` commands from its root, as argument lists without a shell (`node "${CLAUDE_PLUGIN_ROOT}/stack/cli.mjs" commands <check>` prints them); a command that is null is recorded as Not verified. Without a profile, run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test` and `npm run build`. The product-manager and ux-ui-designer cannot run commands, so if a file of theirs fails the format check, run the profile's `format` command (or `npm run format`) on that file; formatting is the one edit the Tech Lead makes directly.
 4. Copy every open request and open question into the state file, and route each one to its owner or to the user.
 5. If the output misses the task, send the agent back with the specific gap. Do not patch it yourself.
 

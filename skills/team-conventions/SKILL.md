@@ -22,6 +22,8 @@ The team works in the Agentic Development Life Cycle. Work moves through seven p
 | 6 | Release | devops-engineer, qa-engineer for the staging check | 6a: the pipeline and hosting config are ready. 6b, after the merge and only if the user wants it deployed: staging checked, UAT signed off, production deployed |
 | 7 | Operate and learn | the Tech Lead, product-manager, qa-engineer if deployed | The retrospective and backlog are updated |
 
+The researcher works in any phase, on request, when a question needs facts from outside the repository. If you need one (how a library version behaves, whether an API has a limit, whether a package has an advisory), ask for it under **Requests for other agents** with the question and what it is for, rather than guessing. Read `docs/research/` before deciding something it already covers.
+
 What this means for you:
 
 - Your task serves the exit criteria of its phase. The **Done means** line in your task prompt lists them; meet them with evidence
@@ -46,6 +48,7 @@ What this means for you:
 | `tests/e2e/`, `playwright.config.ts`, `docs/qa-report.md` | qa-engineer |
 | `docs/code-review.md` | code-reviewer |
 | `docs/security/` | security-engineer |
+| `docs/research/` | researcher |
 | `tests/unit/<area>/` | The developer who owns the code under test |
 | `.github/`, `infra/`, hosting config (such as `netlify.toml`, `vercel.json`, `public/_headers` and `public/_redirects`), `docs/deployment.md`, `CHANGELOG.md` | devops-engineer |
 | `docs/handoffs/<agent-name>.md` | That agent |
@@ -65,6 +68,7 @@ The plugin's hooks act on every file write inside a project that has `docs/proje
 | Before a write | Blocks `.env` files that hold values (`.env`, `.env.local`, `.env.production`, `.env.*.local`), generated output (`dist/`, `node_modules/`, test reports), `package-lock.json`, `assets/source/`, agents writing `docs/project-status.md`, `docs/lifecycle/`, `docs/tracker/` or `docs/incidents/`, and new content that looks like a credential |
 | After a write | Warns when you edited a path another agent owns, and lists code-rules self-review hits in the file you changed |
 | Before a shell command | Blocks adding or removing ClickUp approvers, calling the ClickUp API directly, and reading the ClickUp token or a webhook URL |
+| Before a connector call | Lets the architect, product-manager, researcher and ux-ui-designer read only the connectors on the project's `Connectors:` line (such as Jira, Confluence or Figma). Blocks every connector write, every other agent's connector call, and any server that controls the browser, the terminal or Claude itself |
 
 A block is not an error to work around. Do not try another tool, such as a shell command, to make the same write; follow the reason the hook gives, or report it under **Open questions**. A warning after a write needs action: undo an edit outside your paths, and fix or justify each code-rules hit.
 
