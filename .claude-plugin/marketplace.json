@@ -1,7 +1,35 @@
 {
   "name": "prakash-plugins",
-  "owner": { "name": "Prakash Rajan" },
+  "description": "Prakash Rajan's Claude Code plugins: adlc, the Agentic Development Life Cycle team, and its stack packs.",
+  "owner": {
+    "name": "Prakash Rajan"
+  },
   "plugins": [
-    { "name": "adlc-3d", "source": "./", "version": "4.7.0" }
+    {
+      "name": "adlc",
+      "source": "./",
+      "version": "5.0.0-beta.1",
+      "description": "adlc core (formerly adlc-3d), 5.0 beta"
+    },
+    {
+      "name": "adlc-pack-python",
+      "source": "./packs/python",
+      "version": "0.1.0",
+      "description": "Python stack pack for adlc",
+      "dependencies": [
+        "adlc"
+      ]
+    },
+    {
+      "name": "adlc-3d",
+      "source": {
+        "source": "github",
+        "repo": "Patlu29/adlc-3d",
+        "ref": "v4.7.0",
+        "sha": "ffc6a2f6172386fc594ec93d6f1f73476eba6b69"
+      },
+      "version": "4.7.0",
+      "description": "The 4.7 release under its old name, kept for existing projects. Do not enable together with adlc."
+    }
   ]
 }

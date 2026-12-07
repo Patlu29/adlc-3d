@@ -133,7 +133,7 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; } th, td { text
 <body>
 <main>
 <h1>Delivery dashboard</h1>
-<p class="sub">${esc(project ? `${project}, ` : "")}generated ${esc(today)} by the adlc-3d tracker from the project's own records. Figures show how many items they rest on; below ${MIN_RELEASES_FOR_RATES} releases, counts are shown instead of rates.</p>
+<p class="sub">${esc(project ? `${project}, ` : "")}generated ${esc(today)} by the adlc tracker from the project's own records. Figures show how many items they rest on; below ${MIN_RELEASES_FOR_RATES} releases, counts are shown instead of rates.</p>
 <div class="tiles">${tiles}</div>
 
 <h2>Cycle time of each finished card (n=${f.rows.filter((r) => r.cycleDays != null).length})</h2>

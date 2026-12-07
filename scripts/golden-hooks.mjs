@@ -33,10 +33,19 @@ for (const rel of paths)
     cases.push(["review.mjs", { ...base, tool_name: "Edit", tool_input: { file_path: join(project, rel), old_string: "a", new_string: "b" } }]);
   }
 const run = (hook, input) => {
-  const r = spawnSync(process.execPath, [join(HOOKS, hook)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, ADLC3D_HOOKS: "" } });
+  const r = spawnSync(process.execPath, [join(HOOKS, hook)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, ADLC_HOOKS: "", ADLC3D_HOOKS: "" } });
   return `${r.status}|${r.stdout.split(root).join("<ROOT>").trim()}`;
 };
-const results = cases.map(([hook, input]) => `${hook} ${input.agent_type || "-"} ${input.tool_input.file_path.split(project + "/")[1]} => ${run(hook, input)}`);
+const label = (hook, input) => `${hook} ${input.agent_type || "-"} ${input.tool_input.file_path.split(project + "/")[1]}`;
+const results = cases.map(([hook, input]) => `${label(hook, input)} => ${run(hook, input)}`);
+// 5.0 renamed the plugin from adlc-3d to adlc. The snapshot keeps 4.7.0's own output, so the name in
+// the hooks' messages is set aside when comparing, and every case runs a second time with the new
+// agent prefix, which must give the same result as the old one.
+const unname = (text) => text.replace(/adlc(?:-3d)? (guard|review|connectors):/g, "<plugin> $1:");
+const renamed = cases.map(([hook, input]) => {
+  const agent = input.agent_type?.replace(/^adlc-3d:/, "adlc:");
+  return `${label(hook, input)} => ${run(hook, agent ? { ...input, agent_type: agent } : input)}`;
+});
 if (process.argv.includes("--record")) {
   writeFileSync(SNAPSHOT, `${JSON.stringify(results, null, 1)}\n`);
   console.log(`Recorded ${results.length} hook results.`);
@@ -44,10 +53,11 @@ if (process.argv.includes("--record")) {
   const expected = JSON.parse(readFileSync(SNAPSHOT, "utf8"));
   // The snapshot was recorded on macOS, where the guard lower-cases paths because the file system
   // ignores case; Linux keeps the case. Compare without case so the test means the same on both.
-  const diffs = results.filter((r, i) => r.toLowerCase() !== String(expected[i]).toLowerCase());
+  const same = (r, i) => unname(r).toLowerCase() === unname(String(expected[i])).toLowerCase();
+  const diffs = [...results.filter((r, i) => !same(r, i)), ...renamed.filter((r, i) => !same(r, i)).map((r) => `(adlc: prefix) ${r}`)];
   if (diffs.length || results.length !== expected.length) {
     console.error(`${diffs.length} hook result(s) differ from 4.7.0:\n${diffs.slice(0, 10).join("\n")}`);
     process.exit(1);
   }
-  console.log(`All ${results.length} hook results match 4.7.0.`);
+  console.log(`All ${results.length} hook results match 4.7.0, under both the adlc-3d and adlc agent names.`);
 }

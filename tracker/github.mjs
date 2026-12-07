@@ -1,4 +1,4 @@
-// GitHub client for the adlc-3d tracker: cards are issues in one repository, shown on a Projects
+// GitHub client for the adlc tracker: cards are issues in one repository, shown on a Projects
 // (v2) board. Every call goes through the user's own `gh` command, so the tracker never reads,
 // stores or prints a GitHub token. Calls are explicit about what they do; nothing pretends to be
 // ClickUp.

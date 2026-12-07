@@ -41,6 +41,6 @@ export function checkBash(input) {
 if (process.argv[1]?.endsWith("guard-bash.mjs")) {
   await failOpen(async () => {
     const reason = checkBash(await readInput());
-    if (reason) emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc-3d guard: ${reason}.` });
+    if (reason) emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc guard: ${reason}.` });
   });
 }

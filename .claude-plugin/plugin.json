@@ -1,7 +1,7 @@
 {
-  "name": "adlc-3d",
-  "description": "A team of twelve specialist agents and a Tech Lead that run an Agentic Development Life Cycle (Plan, Design, Build, Verify, Review, Release, Operate and learn) to take a 3D web application from idea to tested, deployable build with React Three Fiber, then through change iterations, with every story, bug and agent task tracked as a card in ClickUp, GitHub Projects or a local board.",
-  "version": "4.7.0",
+  "name": "adlc",
+  "description": "The adlc core: a Tech Lead and a team of specialist agents that run an Agentic Development Life Cycle (Plan, Design, Build, Verify, Review, Release, Operate and learn) with approval gates, tracked cards in ClickUp, GitHub Projects or a local board, releases, incidents and metrics. 5.0 beta: the 3D web team is still built in; stack packs such as adlc-pack-python add other stacks. Formerly adlc-3d.",
+  "version": "5.0.0-beta.1",
   "author": {
     "name": "Prakash Rajan"
   },
