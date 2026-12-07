@@ -27,6 +27,28 @@ export const AGENTS = [
   "ux-ui-designer",
 ];
 
+// Agents that may read the user's connectors (Jira, Confluence, Figma and so on), within the
+// servers the project lists on its "Connectors:" line. hooks/guard-mcp.mjs enforces it.
+export const CONNECTOR_AGENTS = ["architect", "product-manager", "researcher", "ux-ui-designer"];
+
+// "Connectors: atlassian, figma (read only)" in docs/project-status.md -> ["atlassian", "figma"].
+// No line, "none" or "off" -> [].
+export function connectorsFor(root) {
+  let text = "";
+  try {
+    text = readFileSync(join(root, STATUS_FILE), "utf8");
+  } catch {
+    return [];
+  }
+  const line = /^\s*Connectors:\s*(.*)$/im.exec(text);
+  if (!line) return [];
+  return line[1]
+    .replace(/\([^)]*\)/g, "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s && s !== "none" && s !== "off" && /^[a-z0-9_.:-]+$/.test(s));
+}
+
 const CODE_AUTHORS = ["scene-developer", "technical-artist", "frontend-developer", "backend-developer", "performance-optimiser"];
 
 // Folder ownership, kept in sync with the table in skills/team-conventions/SKILL.md.

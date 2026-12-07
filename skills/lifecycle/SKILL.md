@@ -158,6 +158,7 @@ Sprint: 2, "Share the current view", 2026-11-11 to 2026-11-22, capacity 13 pts
 Notify: slack, approved by the user on 2026-11-02
 Card approvals: on (approvers alex, sam), approved by the user on 2026-11-02
 Autonomy: Bug fix=Autonomous, approved by the user on 2026-11-02
+Connectors: atlassian, figma (read only), approved by the user on 2026-11-02
 Release: 1.3.0 (awaiting merge and deploy)
 
 ## Iterations
@@ -189,6 +190,8 @@ Release: 1.3.0 (awaiting merge and deploy)
 **A paused iteration.** When an incident pauses the open iteration, move its header lines (`Current iteration`, `Current phase`, `Branch`, `Base`, `Sprint`, `Release`) and its phase log, unchanged, into a section `## Paused for INC-<n>` at the end of the file, then open the hotfix iteration in their place. On resume, after the hotfix iteration has closed, move them back and delete the section. Only one iteration is ever paused.
 
 The Iterations table records the approval mode each iteration ran under, and an Outcome of `Released as <version>` when it was released, so the autonomy evidence can match it to its release. The Gate column of Approvals is `A1 scope`, `A2 design`, `A3 release`, `UAT`, `Phase <n> exit` (in Every phase mode), `Exception` or `Floor`, and the Iteration column is the iteration's number alone. The Decision column of Approvals uses exactly `Approved`, `Approved with changes` or `Rejected: <reason>`, one row per decision, so a rejected gate keeps its row when it is later approved. The metrics report counts first-time approvals from these words. `Metrics: off` stops the agent run log for this project.
+
+`Connectors:` lists the user's connectors (as their names appear in `/mcp`, for example `atlassian` or `figma`) that the architect, product-manager, researcher and ux-ui-designer may read for their tasks; a state file without the line, or `none`, means agents use no connectors. Agents never write through a connector, whatever the line says: a change they need goes to the Tech Lead, who makes it with the user's agreement. Only the user adds a connector to the line.
 
 `Tracker:` is `clickup (...)`, `github (...)`, `local` or `none`; a state file without the line means none. `Git:` is the commit consent or `none`. `Branch:` and `Base:` are set when the iteration opens.
 

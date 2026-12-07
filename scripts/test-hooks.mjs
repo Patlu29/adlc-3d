@@ -309,6 +309,32 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   check(!existsSync(join(work, "elsewhere", "runs.jsonl")), "the run log never follows a linked metrics folder");
 }
 
+// ---------- connectors (guard-mcp.mjs) ----------
+{
+  const check = (cond, name) => { count += 1; if (!cond) { failures += 1; console.error(`FAIL: ${name}`); } };
+  const proj = join(work, "connectors");
+  file(join(proj, "docs", "project-status.md"), "# Project status\n\nConnectors: atlassian, figma (read only), approved by the user\n");
+  const none = join(work, "no-connectors");
+  file(join(none, "docs", "project-status.md"), "# Project status\n");
+  const call = (tool, agent, cwd = proj) => run("guard-mcp.mjs", { tool_name: tool, cwd, tool_input: {}, ...(agent ? { agent_type: agent } : {}) }).out;
+  const denied = (out) => /"permissionDecision":"deny"/.test(out);
+  check(!denied(call("mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql", "adlc-3d:researcher")), "a connector agent reads a listed connector");
+  check(!denied(call("mcp__plugin_figma_figma__get_design_context", "adlc-3d:ux-ui-designer")), "the designer reads Figma when it is listed");
+  check(denied(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc-3d:product-manager")), "a connector write is refused");
+  check(denied(call("mcp__claude_ai_Atlassian__executeRead", "adlc-3d:researcher")), "a tool that runs something is refused, even when it says read");
+  check(denied(call("mcp__claude_ai_Slack__slack_read_channel", "adlc-3d:researcher")), "a connector not on the line is refused");
+  check(denied(call("mcp__claude-in-chrome__read_page", "adlc-3d:researcher")) && denied(call("mcp__terminal__read_terminal", "adlc-3d:architect")), "browser and terminal servers are refused");
+  const listed = join(work, "connectors-browser");
+  file(join(listed, "docs", "project-status.md"), "# Project status\n\nConnectors: claude-in-chrome, terminal\n");
+  check(denied(call("mcp__claude-in-chrome__read_page", "adlc-3d:researcher", listed)) && denied(call("mcp__terminal__read_terminal", "adlc-3d:researcher", listed)), "browser and terminal servers are refused even when listed");
+  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc-3d:scene-developer")), "an agent outside the connector list is refused");
+  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc-pack-python:python-developer")), "a pack agent is refused");
+  check(denied(call("mcp__claude_ai_Atlassian__getJiraIssue", "adlc-3d:researcher", none)), "without a Connectors line, agents use none");
+  check(call("mcp__claude_ai_Atlassian__createJiraIssue", "") === "" && call("mcp__claude_ai_Atlassian__createJiraIssue", "other-plugin:helper") === "", "the Tech Lead and other plugins' agents are left to Claude Code's permissions");
+  check(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc-3d:researcher", work) === "", "nothing is checked outside an ADLC project");
+  check(run("guard-mcp.mjs", "not json").code === 0, "malformed input exits 0");
+}
+
 rmSync(work, { recursive: true, force: true });
 
 if (failures) {

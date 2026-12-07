@@ -85,6 +85,8 @@ The lifecycle state is kept in `docs/project-status.md`, so a new session picks 
 
 Each agent can also be used on its own for work in its area.
 
+**Connectors.** Planning and design agents (architect, product-manager, researcher, ux-ui-designer) can read the connectors you list on a `Connectors:` line in `docs/project-status.md`, for example `Connectors: atlassian, figma`. They only read: a hook blocks every write through a connector, and every server that controls your browser, terminal or Claude itself. Without the line, agents use no connectors.
+
 ## How the team avoids mistakes
 
 - **Working principles.** Every agent preloads the same rules: understand the task first, check installed versions instead of relying on memory, make the smallest change, and find the root cause of a failure instead of hiding it.
