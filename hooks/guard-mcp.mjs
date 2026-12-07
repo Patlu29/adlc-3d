@@ -15,6 +15,20 @@ const CONTROL = /chrome|browser|computer|terminal|shell|simulator|desktop|^ccd_|
 const READ_VERBS = new Set(["get", "list", "search", "read", "fetch", "query", "find", "describe", "view", "show", "lookup", "retrieve", "count", "whoami", "summarize", "summarise"]);
 const WRITE_WORDS = /^(?:create|update|delete|remove|send|post|add|edit|set|write|publish|move|merge|approve|reject|submit|upload|transition|comment|reply|assign|archive|close|cancel|invite|share|execute|run|apply|log|start|stop|copy|import|export|generate|resize|tag|enroll|enable|disable|mark|pin|unpin|schedule|book|pay|transfer|install|deploy|trigger|push|commit|rename|clear|reset|follow|react|draft|certify|uncertify|withdraw|waive|terminate|complete|reopen|pick|change|upgrade|map|check)$/;
 
+// The Claude desktop app names connector servers by an id (mcp__80fe2ae4-04da-...__getJiraIssue), so
+// the listed name cannot appear in the server. For such servers the product words of the listed
+// connector are looked for in the tool name instead.
+const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PRODUCTS = { atlassian: ["atlassian", "jira", "confluence", "compass"], jira: ["jira"], confluence: ["confluence"], figma: ["figma"], github: ["github"], linear: ["linear"], notion: ["notion"], asana: ["asana"], sentry: ["sentry"], slack: ["slack"] };
+
+export function serverListed(server, tool, allowed) {
+  const name = server.toLowerCase();
+  if (allowed.some((s) => name.includes(s))) return true;
+  if (!SERVER_ID.test(server)) return false;
+  const toolWords = words(tool);
+  return allowed.some((s) => (PRODUCTS[s] || [s]).some((p) => toolWords.includes(p)));
+}
+
 const deny = (reason) => emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc-3d connectors: ${reason}` });
 
 // "mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql" -> { server: "claude_ai_Atlassian", tool: "searchJiraIssuesUsingJql" }
@@ -55,8 +69,7 @@ export function checkMcp(input) {
   const allowed = connectorsFor(located.root);
   if (!allowed.length)
     return `no connectors are turned on for agents in this project. The user lists them on a "Connectors:" line in docs/project-status.md; until then, ask the Tech Lead.`;
-  const server = parts.server.toLowerCase();
-  if (!allowed.some((s) => server.includes(s)))
+  if (!serverListed(parts.server, parts.tool, allowed))
     return `${parts.server} is not on this project's Connectors line (${allowed.join(", ")}). Ask the Tech Lead.`;
   if (!isRead(parts.tool))
     return `agents only read connectors, and ${parts.tool} may change something. Put the change under Requests for other agents; the Tech Lead makes it with the user's agreement.`;

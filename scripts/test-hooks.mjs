@@ -323,6 +323,10 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   check(denied(call("mcp__claude_ai_Atlassian__createJiraIssue", "adlc-3d:product-manager")), "a connector write is refused");
   check(denied(call("mcp__claude_ai_Atlassian__executeRead", "adlc-3d:researcher")), "a tool that runs something is refused, even when it says read");
   check(denied(call("mcp__claude_ai_Slack__slack_read_channel", "adlc-3d:researcher")), "a connector not on the line is refused");
+  const appId = "mcp__80fe2ae4-04da-521d-bda7-7f71b9f9e01c";
+  check(!denied(call(`${appId}__searchJiraIssuesUsingJql`, "adlc-3d:product-manager")) && !denied(call(`${appId}__getConfluencePage`, "adlc-3d:researcher")), "a desktop app connector with an id for a name is matched by its product words");
+  check(denied(call(`${appId}__createJiraIssue`, "adlc-3d:product-manager")), "a desktop app connector write is still refused");
+  check(denied(call(`${appId}__ZohoPeople_getRecords`, "adlc-3d:researcher")) && denied(call("mcp__jirafake__get_x", "adlc-3d:researcher")), "an id-named server for another product is refused, and product words only help id-named servers");
   check(denied(call("mcp__claude-in-chrome__read_page", "adlc-3d:researcher")) && denied(call("mcp__terminal__read_terminal", "adlc-3d:architect")), "browser and terminal servers are refused");
   const listed = join(work, "connectors-browser");
   file(join(listed, "docs", "project-status.md"), "# Project status\n\nConnectors: claude-in-chrome, terminal\n");
