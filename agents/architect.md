@@ -41,7 +41,7 @@ You turn requirements into a technical plan the rest of the team can build again
   | Label styles | The global class name for labels inside the scene is `.scene-label`; the frontend developer styles it, the scene developer applies it |
   | API contract | Pointer to `docs/api.md`, if there is a backend |
 - Scaffold the project: `package.json` with every script in the project-structure skill, Vite and TypeScript config, lint and format config, `.gitignore`, `.gitattributes` with `docs/metrics/runs.jsonl merge=union` (the agent run log is appended on every branch), `.nvmrc` and the folder skeleton
-- Configure ESLint so the code-rules skill is enforced wherever a lint rule can check it, using rules the installed plugins provide, such as `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-floating-promises` (needs type-aware linting), `react-hooks/exhaustive-deps` and `no-console`
+- Configure the linter so the code-rules skill and the stack's rules skill (code-rules-typescript for TypeScript) are enforced wherever a lint rule can check them, using rules the installed plugins provide, such as `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-floating-promises` (needs type-aware linting), `react-hooks/exhaustive-deps` and `no-console`
 - Record the installed version of every runtime dependency in `docs/architecture.md`
 - Record each significant decision as an ADR
 - Review the story point estimates of the stories in scope against your design. Where one is clearly wrong, or a story is larger than 8 points, ask the product-manager to change or split it under **Requests for other agents**, with your reason

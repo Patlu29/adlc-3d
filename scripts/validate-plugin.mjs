@@ -201,16 +201,18 @@ const packSkill = (pack, name) => packs.get(pack)?.skills.has(name);
 // The skills hook renames old adlc: names of the skills that moved to the 3D pack; its list must be
 // exactly the 3D pack's skills.
 {
-  const { MOVED_TO_3D } = await import(new URL("../hooks/skills.mjs", import.meta.url));
+  // Every 3D pack skill is in exactly one of the hook's lists: moved from core, or added in the pack.
+  const { MOVED_TO_3D, ADDED_IN_3D } = await import(new URL("../hooks/skills.mjs", import.meta.url));
   const inPack = [...(packs.get("3d-web")?.skills.keys() ?? [])].sort();
-  if ([...MOVED_TO_3D].sort().join(",") !== inPack.join(","))
-    fail("hooks/skills.mjs", `MOVED_TO_3D must list exactly the 3D pack's skills (${inPack.join(", ")})`);
+  const listed = [...MOVED_TO_3D, ...ADDED_IN_3D];
+  if (new Set(listed).size !== listed.length || [...listed].sort().join(",") !== inPack.join(","))
+    fail("hooks/skills.mjs", `MOVED_TO_3D and ADDED_IN_3D together must list each 3D pack skill once (${inPack.join(", ")})`);
 }
 const packAgents = [...packs.values()].flatMap((p) => p.agents);
 const allAgentNames = new Set([...agentNames, ...packAgents.map((a) => a.data.name)]);
 // Pack skills that core documents may name in prose ("the ci-cd-pipeline skill"). Core agents load
 // them on demand; a new name has to be added here on purpose, so a dangling reference is caught.
-const CORE_TO_PACK_REFS = new Set(["project-structure", "state-management", "react-ui-overlay", "3d-tech-stack", "webgl-performance", "threejs-scene", "ci-cd-pipeline", "static-hosting", "playwright-testing", "auth-patterns", "api-conventions", "monitoring", "design-system", "3d-interaction-patterns", "visual-regression", "debugging-3d"]);
+const CORE_TO_PACK_REFS = new Set(["code-rules-typescript", "python-service", "3d-tech-stack", "state-management", "playwright-testing", "project-structure", "static-hosting", "ci-cd-pipeline", "monitoring"]);
 
 // On-demand skills: each core role a pack lists must be able to use the Skill tool, the skill must
 // exist in that pack, and the role must not preload it as well (it would be paid for twice).
@@ -226,8 +228,10 @@ for (const [pack, roles] of Object.entries(PACK_SKILLS)) {
     const removed = String(agent.data.disallowedTools || "").split(/,\s*/);
     if (agent.data.tools ? !tools.includes("Skill") : removed.includes("Skill")) fail(agent.path, `needs the Skill tool to load ${pack} pack skills on demand`);
     for (const name of names) {
+      // A workspace kind (3d-web, generic, python) may take skills from any pack.
       const [plugin, skill] = name.split(":");
-      if (plugin !== `adlc-pack-${pack}` || !existsSync(join(root, "packs", pack, "skills", skill, "SKILL.md"))) fail("stack/detect.mjs", `PACK_SKILLS.${pack} lists ${name}, which is not a skill of that pack`);
+      const owner = plugin.startsWith("adlc-pack-") ? plugin.slice(10) : null;
+      if (!owner || !existsSync(join(root, "packs", owner, "skills", skill, "SKILL.md"))) fail("stack/detect.mjs", `PACK_SKILLS.${pack} lists ${name}, which is not a skill of a pack`);
       if ((agent.data.skills || []).some((s) => s === name || s === skill)) fail(agent.path, `preloads ${name}, which it also loads on demand`);
     }
   }

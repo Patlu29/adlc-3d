@@ -48,16 +48,38 @@ These are the defaults for a Python service in an adlc project. `docs/architectu
 - Parameters always bound, never formatted into SQL text
 - Migrations with Alembic when the architecture has a database; never edit a migration that has run
 
+## Python rules
+
+These add to the core `code-rules` skill for Python files.
+
+- Type every function signature; run `mypy` in strict mode where the project allows it. No `Any` in exported signatures, and no `cast()` used in place of validation
+- No bare `except:` and no `except Exception: pass`. Catch the exceptions you can act on
+- Every coroutine is awaited; background tasks are kept in a set and cancelled on shutdown. Cancel work that is no longer needed
+- No `print()` for diagnostics: use `logging`, without secrets or personal data
+- Never `eval`, `exec`, `pickle.loads` or `yaml.load` on untrusted data (use `yaml.safe_load`); never `subprocess` with `shell=True` and data in the command
+- `assert` only in tests: Python drops asserts with `-O`
+
 ## Tests
 
 - pytest with the framework's test client (`fastapi.testclient.TestClient`, or `httpx.AsyncClient` for async apps)
 - Name each test after its story and criterion: `def test_us3_ac2_rejects_an_empty_title(client): ...`
 - Cover the failure paths the criteria imply (validation errors, not found, not allowed), not only the happy path
 - A clean database per test (transaction rolled back, or a temporary SQLite file); tests never depend on order
+- Tests live in `tests/test_<area>.py`. Deterministic: no real network, a fixed clock and seed. `pytest.skip` and `xfail` give a reason; no focused runs left in
 
 ## Quality checks
 
 Run the workspace's commands from `docs/stack.json`. With the defaults they are `ruff check`, `ruff format --check`, `mypy` and `pytest`, through `uv run`. Fix findings rather than silencing them; a `# noqa` or `# type: ignore` needs the rule and a reason on the same line.
+
+## Self-review search
+
+The plugin's review hook runs the same checks after each edit to a `.py` file. Run this before you report and check every hit in a file you changed:
+
+```bash
+grep -rnE "^\s*print\(|^\s*except\s*:|except\s+Exception.*:\s*pass|(^|[^.\w])(eval|exec)\(|#\s*noqa(\s|$)|#\s*type:\s*ignore(\s|$)|^\s*assert\s" --include='*.py' . 2>/dev/null
+```
+
+`assert` hits in test files are fine. A `# noqa` or `# type: ignore` needs the rule code in brackets or after a colon, and a reason.
 
 ## Security
 

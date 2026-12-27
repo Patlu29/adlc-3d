@@ -493,6 +493,29 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   check(run("skills.mjs", "not json", env).code === 0 && run("skills.mjs", "", env).code === 0, "malformed input exits 0");
 }
 
+// ---------- the stacks' self-review searches match the review hook ----------
+{
+  const check = (cond, name, detail = "") => { count += 1; if (!cond) { failures += 1; console.error(`FAIL: ${name}${detail ? `\n  ${detail}` : ""}`); } };
+  const { RULES, PY_RULES } = await import(join(HOOKS, "review.mjs"));
+  const { normalSkill } = await import(join(HOOKS, "skills.mjs"));
+  const grepOf = (path) => new RegExp(/grep -rnE "([^"]+)"/.exec(readFileSync(path, "utf8"))[1].replace(/\\s/g, "\\s"));
+  const PACKS = join(HOOKS, "..", "packs");
+  const ts = grepOf(join(PACKS, "3d-web", "skills", "code-rules-typescript", "SKILL.md"));
+  const tsSamples = ["console.log(1)", "const a: any = 1", "x as any", "// @ts-ignore", "// eslint-disable-next-line", "<div dangerouslySetInnerHTML={x} />", "el.innerHTML = x", "eval(x)", "new Function(x)", "test.only(", "test.skip("];
+  for (const line of tsSamples) {
+    const hook = RULES.some(([, re]) => re.test(line));
+    check(hook && ts.test(line), `the TypeScript self-review search and the review hook both catch: ${line}`, `hook ${hook}, skill ${ts.test(line)}`);
+  }
+  const py = grepOf(join(PACKS, "python", "skills", "python-service", "SKILL.md"));
+  const pySamples = ["print(1)", "except:", "except Exception: pass", "eval(x)", "exec(x)", "import os  # noqa", "x = 1  # type: ignore", "assert x"];
+  for (const line of pySamples) {
+    const hook = PY_RULES.some(([, re]) => re.test(line));
+    check(hook && py.test(line), `the Python self-review search and the review hook both catch: ${line}`, `hook ${hook}, skill ${py.test(line)}`);
+  }
+  check(!py.test("x.eval(1)") && !py.test("import os  # noqa: F401") && !py.test("x = 1  # type: ignore[assignment]"), "the Python search allows method calls named eval and reasoned suppressions");
+  check(normalSkill("adlc:code-rules-typescript") === "adlc-pack-3d-web:code-rules-typescript" && normalSkill("adlc:code-rules") === "adlc:code-rules", "an adlc: name for the pack-only TypeScript rules means the pack's skill; core code-rules stays core");
+}
+
 rmSync(work, { recursive: true, force: true });
 
 if (failures) {

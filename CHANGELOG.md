@@ -2,6 +2,28 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [5.0.0-beta.4] - 2026-12-27
+
+Fourth beta of 5.0. Core `code-rules` now holds only the rules that are true in every language, and each stack pack carries its own: the TypeScript, React and React Three Fiber rules move to a new `code-rules-typescript` skill in the 3D pack, and the Python pack gains its Python rules and self-review search. The Python developer no longer preloads React rules.
+
+### Upgrade
+1. `claude plugin marketplace update prakash-plugins`, then update `adlc`, `adlc-pack-3d-web` and, if you use it, `adlc-pack-python`
+2. Nothing in a project changes. Stack profiles written by earlier betas keep working: for a `3d-web` workspace the Tech Lead adds the newer skills from the lifecycle's 3D list; run `stack/cli.mjs detect` again to refresh them in `docs/stack.json`
+
+### Changed
+- **Core code-rules is language-neutral.** Same seven numbered sections (types and external data, structure, errors and async, file rules, security, performance habits, tests) and the self-review checklist, written for any language; security keeps per-language examples (raw HTML, `eval`/`exec`, unsafe deserialisers, `shell=True`). Precedence now lets a stack pack's skills win on stack specifics (layout, naming, tools, language rules). It is also shorter (1,175 words, from 1,553), with no rule removed: the language examples live in the pack skills only
+- **code-rules-typescript** (3D pack): the TypeScript, React and React Three Fiber rules, numbered like core so findings can cite them, with the self-review search the review hook runs; lines marked (3D) apply only in a 3D workspace, so a plain TypeScript workspace can skip them. The 3D developers preload it. The architect, qa-engineer, security-engineer and code-reviewer load it on demand, in 3D and in plain TypeScript or JavaScript workspaces, and the lifecycle says when they always must: every review of a TypeScript, TSX or JavaScript diff, the architect's scaffold and release review, the security review, and any QA task that writes specs
+- **python-service** (Python pack 0.2.0): Python rules (strict typing, exception handling, coroutines, logging, no unsafe `eval`/`pickle`/`yaml.load`/`shell=True`, `assert` only in tests), the test layout and determinism rules, and a self-review search matching the review hook's Python checks
+- The code-reviewer checks each change against core and the stack's rules and cites the section, such as (code-rules-typescript 2); the architect's linter enforces both
+- The skills hook maps an `adlc:` name for the TypeScript rules to the pack's skill
+
+- Preloads: core roles 630 to 720 tokens fewer, the Python developer 370 fewer, the 3D developers about 500 more (the TypeScript rules they used to get from core, now in their own skill)
+
+### Added
+- Tests that pin each stack's self-review search to the review hook's checks, so the two cannot drift apart
+- Behaviour eval `review-loads-typescript-rules`: in Build, the code-reviewer is given `Load first:` with the TypeScript rules for a TypeScript change, and finds a missing effect cleanup and an unvalidated `any`
+- The validator accepts a workspace kind taking skills from any pack, keeps an explicit list of skills added in the 3D pack after the move, and its allowlist of pack skills core text may name shrinks from 16 to 9
+
 ## [5.0.0-beta.3] - 2026-12-27
 
 Third beta of 5.0. The 3D web team moves into its own pack, `adlc-pack-3d-web`. The core plugin keeps the lifecycle and the roles every stack needs, and loads 3D knowledge on demand.
