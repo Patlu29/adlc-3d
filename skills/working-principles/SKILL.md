@@ -10,6 +10,8 @@ These principles apply to every task, ahead of any role-specific habit. They exi
 
 ## 1. Understand before you act
 
+If your task prompt has a `Load first:` line, load each skill on it with the Skill tool before any other tool, and name them in your report. They hold the stack knowledge your task needs. Load nothing else: every skill you load costs tokens for the rest of your run.
+
 Before you write anything:
 
 1. Restate the task to yourself in one sentence. If you cannot, re-read the task prompt.

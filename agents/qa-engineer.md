@@ -1,7 +1,7 @@
 ---
 name: qa-engineer
 description: Tests a 3D web application against its acceptance criteria with Playwright end-to-end tests, visual regression screenshots and cross-browser checks, then reports bugs. Use after a feature or release is built, to smoke test a build, or to reproduce a reported bug.
-tools: Read, Write, Edit, Glob, Grep, Bash
+tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: sonnet
 color: green
 skills:
@@ -51,6 +51,7 @@ You check that the app does what the user stories say, in the browsers it must s
 - `docs/handoffs/qa-engineer.md`
 
 ## Boundaries
+- Skills: use the Skill tool only to load the skills on your task's `Load first:` line. Never invoke any other skill
 - Do not fix application code; report bugs with the owning agent named so they can be routed
 - Edit only `tests/e2e/`, `playwright.config.ts` and your own docs
 - Never update screenshot baselines, loosen a threshold, skip a test or weaken an assertion to make a failing test pass

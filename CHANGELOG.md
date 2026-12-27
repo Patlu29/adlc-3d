@@ -2,6 +2,24 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [5.0.0-beta.2] - 2026-12-27
+
+Second beta of 5.0. It adds the plumbing for on-demand skills and moves nothing: the 3D team is still built in and its agents still preload their skills, so 3D projects behave as before. The 3D team moves to its own pack in beta.3, and its core roles will load 3D knowledge this way.
+
+### Upgrade
+1. `claude plugin marketplace update prakash-plugins`, then `claude plugin update adlc@prakash-plugins`
+2. Nothing else. Stack profiles written by beta.1 stay valid; run `node "${CLAUDE_PLUGIN_ROOT}/stack/cli.mjs" detect` again to add the new `skills` lists to a Python workspace
+
+### Added
+- **On-demand skills.** A stack profile workspace can list, per core role, the pack skills that role may load with the Skill tool (`skills`, for example `architect: ["adlc-pack-python:python-service"]`); detect fills it for Python workspaces. The Tech Lead names only the skills a task needs on a new `Load first:` line in the delegation, so an agent carries no knowledge it does not use. working-principles tells agents to load those skills before any other tool and nothing else
+- **Skills hook** (`hooks/skills.mjs`, observe only). Repeats an agent's `Load first:` line to it when it starts (SubagentStart context) and records requests and loads in `docs/metrics/skills.jsonl`, names only. It acts only in a project with `docs/stack.json`, respects `Hooks: off` and `Metrics: off`, and never denies anything; a gate that refuses writes until the skills are loaded is left for beta.3 if the figures show it is needed. Matching state is append-only, one folder per session in the system temp folder (`ADLC_STATE_DIR` overrides it), so parallel agents never lose an update or take one another's line
+- **On-demand skills in the metrics report**: per agent, runs with a Load first line, skills named and loaded, runs that loaded them all, and extra loads
+
+### Changed
+- qa-engineer, security-engineer and code-reviewer have the Skill tool (devops-engineer does not: no pack lists skills for it, and the tool costs tokens on every run), and are told to load only the skills on their Load first line
+- The validator checks that every role a pack lists can use the Skill tool, that the listed skill exists in that pack, that the role does not also preload it, and that any agent with the Skill tool has the Load first boundary
+- The golden hook test also runs with session and agent IDs present; all 609 results still match 4.7.0
+
 ## [5.0.0-beta.1] - 2026-12-07
 
 First beta of 5.0, the any-stack release. This beta renames the plugin and keeps its behaviour: the 3D web team is still built in, and existing projects carry on unchanged. The 3D team moves to its own pack in a later beta.

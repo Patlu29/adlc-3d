@@ -364,6 +364,34 @@ export function mergeRuns(events) {
   return [...byId.values(), ...loose].sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
+// On-demand skills (docs/metrics/skills.jsonl): for each agent run that was asked to load skills,
+// how many of them it loaded. A failed load counts as not loaded.
+export function skillLoads(events) {
+  const runs = new Map();
+  for (const e of events) {
+    if (!e.agentId) continue;
+    const run = runs.get(e.agentId) || { agent: e.agent, requested: new Set(), loaded: new Set() };
+    if (e.event === "requested" && Array.isArray(e.skills)) e.skills.forEach((s) => run.requested.add(s));
+    if (e.event === "loaded" && e.ok !== false && typeof e.skill === "string") run.loaded.add(e.skill);
+    runs.set(e.agentId, run);
+  }
+  const byAgent = {};
+  for (const run of runs.values()) {
+    if (!run.requested.size) continue;
+    const a = (byAgent[run.agent] ||= { runs: 0, requested: 0, loaded: 0, complete: 0, extra: 0 });
+    // An agent may call a skill by its bare name ("python-service"): it counts for the named one.
+    const has = (s) => run.loaded.has(s) || run.loaded.has(s.split(":").pop());
+    const named = (l) => run.requested.has(l) || [...run.requested].some((s) => s.split(":").pop() === l);
+    const loaded = [...run.requested].filter(has).length;
+    a.runs += 1;
+    a.requested += run.requested.size;
+    a.loaded += loaded;
+    if (loaded === run.requested.size) a.complete += 1;
+    a.extra += [...run.loaded].filter((l) => !named(l)).length;
+  }
+  return byAgent;
+}
+
 export function agentTelemetry(runs) {
   const agents = {};
   const byIteration = {};
@@ -403,7 +431,7 @@ const stat = (s, unit) => (s.n ? `median ${fmt(s.median, unit)}, 85th percentile
 const thousands = (n) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
 const minutes = (ms) => `${Math.round(ms / 60_000)} min`;
 
-export function renderMetrics({ today, cards, sprints, releases, incidents, statusText, bugList, runs, badRunLines = 0, tracker }) {
+export function renderMetrics({ today, cards, sprints, releases, incidents, statusText, bugList, runs, badRunLines = 0, tracker, skills = {} }) {
   const f = flow(cards);
   const d = dora({ releases, cards, incidents });
   const gates = approvals(statusText);
@@ -513,6 +541,18 @@ export function renderMetrics({ today, cards, sprints, releases, incidents, stat
       lines.push("");
     }
     if (badRunLines) lines.push(`${badRunLines} line(s) of the run log could not be read and were skipped.`, "");
+  }
+  if (Object.keys(skills).length) {
+    lines.push(
+      "## On-demand skills",
+      "",
+      "Source: docs/metrics/skills.jsonl. Runs whose delegation had a Load first line, and whether the agent loaded those skills before reporting. Extra loads are skills loaded that the line did not name.",
+      "",
+      "| Agent | Runs | Skills named | Loaded | Runs with all loaded | Extra loads |",
+      "|---|---|---|---|---|---|"
+    );
+    for (const [agent, a] of Object.entries(skills).sort()) lines.push(`| ${agent} | ${a.runs} | ${a.requested} | ${a.loaded} | ${a.complete} | ${a.extra} |`);
+    lines.push("");
   }
   return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }

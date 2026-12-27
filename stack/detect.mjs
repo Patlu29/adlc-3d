@@ -5,17 +5,27 @@
 // {
 //   "version": 1,
 //   "workspaces": [{ "name", "root", "pack", "languages", "frameworks", "packageManager",
-//                    "commands": { "<name>": ["argv", ...] | null }, "qa", "agents": { "developer": "..." } }],
+//                    "commands": { "<name>": ["argv", ...] | null }, "qa", "agents": { "developer": "..." },
+//                    "skills": { "<core role>": ["<plugin>:<skill>", ...] } }],
 //   "ownership": [{ "glob": "services/api/**", "owners": ["python-developer"] }],
 //   "blockedPaths": ["node_modules/", ".venv/", "uv.lock", ...]
 // }
 // Commands are argument lists run without a shell, from the workspace root, so they work the same
 // on Windows and in monorepos. A missing command is null and its check is recorded as Not verified.
+// "skills" (optional, 5.0) lists, per core role, the stack pack skills that role may load on demand
+// with the Skill tool. The Tech Lead names on a delegation's "Load first:" line only those the task
+// needs, so an agent never carries knowledge it does not use.
 
 import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
 export const PROFILE_VERSION = 1;
+// Per pack, the skills each core role may load on demand. 3d-web is empty until beta.3 moves the 3D
+// skills into their own pack: until then the core agents preload them as in 4.x.
+export const PACK_SKILLS = {
+  python: Object.fromEntries(["architect", "qa-engineer", "security-engineer", "code-reviewer"].map((role) => [role, ["adlc-pack-python:python-service"]])),
+};
+const SKILL_NAME = /^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/;
 export const COMMANDS = ["install", "lint", "format", "formatCheck", "typecheck", "test", "e2e", "build", "run", "audit"];
 const SKIP = new Set(["node_modules", ".venv", "venv", ".git", "dist", "build", "target", "__pycache__", ".next", ".turbo", "coverage", ".adlc", ".claude"]);
 const MAX_DEPTH = 3;
@@ -98,6 +108,7 @@ function nodeWorkspace(root, dir) {
     },
     qa: deps["@playwright/test"] || frameworks.some((f) => ["react", "next", "vue", "svelte", "@react-three/fiber"].includes(f)) ? "browser" : deps.express || deps.fastify || deps["@nestjs/core"] ? "api" : "unit",
     agents: is3d ? { developer: "adlc:frontend-developer", scene: "adlc:scene-developer" } : { developer: "frontend-developer" },
+    skills: structuredClone(PACK_SKILLS[is3d ? "3d-web" : "generic"] || {}),
     blocked: ["node_modules/", "dist/", "coverage/", ...(is3d ? ["dist-test/", "playwright-report/", "test-results/"] : []), ...(pm === "npm" ? ["package-lock.json"] : pm === "pnpm" ? ["pnpm-lock.yaml"] : pm === "yarn" ? ["yarn.lock"] : [])],
   };
 }
@@ -207,6 +218,7 @@ function pythonWorkspace(root, dir) {
     },
     qa: frameworks.some((f) => ["fastapi", "django", "flask"].includes(f)) ? "api" : "unit",
     agents: { developer: "adlc-pack-python:python-developer" },
+    skills: structuredClone(PACK_SKILLS.python),
     blocked: [".venv/", "venv/", "__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ...(pm === "uv" ? ["uv.lock"] : pm === "poetry" ? ["poetry.lock"] : [])],
   };
 }
@@ -249,6 +261,8 @@ export function renderProfile(profile) {
     lines.push(`## ${ws.name} (${ws.root})`, "", `Pack: ${ws.pack}. Languages: ${ws.languages.join(", ")}. Frameworks: ${ws.frameworks.join(", ") || "none detected"}. Package manager: ${ws.packageManager}. QA: ${ws.qa}.`, "", "| Check | Command |", "|---|---|");
     for (const name of COMMANDS) lines.push(`| ${name} | ${show(ws.commands[name])} |`);
     lines.push("", `Agents: ${Object.entries(ws.agents).map(([role, agent]) => `${role} ${agent}`).join(", ")}`, "");
+    const skills = Object.entries(ws.skills || {}).filter(([, list]) => list.length);
+    if (skills.length) lines.push(`Skills loaded on demand: ${skills.map(([role, list]) => `${role} ${list.join(" ")}`).join("; ")}`, "");
   }
   if (profile.ownership.length) {
     lines.push("## Ownership", "", "| Paths | Owners |", "|---|---|", ...profile.ownership.map((o) => `| ${o.glob} | ${o.owners.join(", ")} |`), "");
@@ -275,6 +289,8 @@ export function validateProfile(profile) {
     for (const key of ["pack", "packageManager", "qa"]) if (typeof ws[key] !== "string") problems.push(`${label}: ${key} must be text`);
     for (const key of ["languages", "frameworks"]) if (!Array.isArray(ws[key]) || ws[key].some((v) => typeof v !== "string")) problems.push(`${label}: ${key} must be a list of text`);
     if (!isObject(ws.agents) || Object.values(ws.agents).some((v) => typeof v !== "string")) problems.push(`${label}: agents must map roles to agent names`);
+    if (ws.skills !== undefined && (!isObject(ws.skills) || Object.values(ws.skills).some((v) => !Array.isArray(v) || v.some((n) => typeof n !== "string" || !SKILL_NAME.test(n)))))
+      problems.push(`${label}: skills must map roles to lists of plugin:skill names`);
     if (!isObject(ws.commands)) {
       problems.push(`${label}: commands must be an object`);
       continue;

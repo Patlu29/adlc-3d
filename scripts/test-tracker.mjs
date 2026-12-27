@@ -996,6 +996,20 @@ try {
     ok(r.code === 0 && /No tracker is set up/.test(r.out) && /\| A2 \| 1 \| 0 \| 0 \| 1 \|/.test(r.out) && /\| architect \| 1 \| 7 \|/.test(r.out) && /1 line\(s\) of the run log could not be read/.test(r.out), "metrics prints without a tracker, reading rotated logs", r.out);
     ok(/1 h \(n=1\)/.test(r.out) && /No releases are recorded/.test(r.out) && !/\$|USD|dollar/i.test(r.out), "metrics reports time to restore and no money figures", r.out);
     ok(!existsSync(join(mp, "docs", "metrics", "report.md")), "--print writes nothing");
+    ok(!/On-demand skills/.test(r.out), "no on-demand skills section without a skills log");
+    writeFileSync(join(mp, "docs", "metrics", "skills.jsonl"), [
+      { event: "requested", agentId: "s1", agent: "architect", skills: ["adlc-pack-python:python-service", "adlc:x"] },
+      { event: "loaded", agentId: "s1", agent: "architect", skill: "adlc-pack-python:python-service", ok: true },
+      { event: "loaded", agentId: "s1", agent: "architect", skill: "adlc:x", ok: false },
+      { event: "requested", agentId: "s2", agent: "architect", skills: ["adlc:y"] },
+      { event: "loaded", agentId: "s2", agent: "architect", skill: "adlc:y", ok: true },
+      { event: "loaded", agentId: "s2", agent: "architect", skill: "adlc:z", ok: true },
+      { event: "loaded", agentId: "s3", agent: "qa-engineer", skill: "adlc:y", ok: true },
+      { event: "requested", agentId: "s4", agent: "code-reviewer", skills: ["adlc-pack-python:python-service"] },
+      { event: "loaded", agentId: "s4", agent: "code-reviewer", skill: "python-service", ok: true },
+    ].map((e) => JSON.stringify(e)).join("\n") + "\nbroken\n");
+    const sr = await run(mp, ["metrics", "--print"]);
+    ok(/## On-demand skills/.test(sr.out) && /\| architect \| 2 \| 3 \| 2 \| 1 \| 1 \|/.test(sr.out) && !/qa-engineer/.test(sr.out.split("## On-demand skills")[1] || "") && /\| code-reviewer \| 1 \| 1 \| 1 \| 1 \| 0 \|/.test(sr.out), "skill loads are counted per run: a bare skill name counts for the named one, a failed load is not loaded, an unnamed load is extra, runs without a Load first line are left out", sr.out.split("## On-demand skills")[1]);
     r = await run(mp, ["metrics"]);
     ok(r.code === 0 && existsSync(join(mp, "docs", "metrics", "report.md")) && /# Delivery metrics/.test(readFileSync(join(mp, "docs", "metrics", "report.md"), "utf8")), "metrics writes docs/metrics/report.md", r.out);
     ok(!existsSync(join(mp, "docs", "metrics", "dashboard.html")), "the dashboard is written only with --html");

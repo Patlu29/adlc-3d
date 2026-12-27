@@ -27,13 +27,13 @@ const agents = ["", "adlc-3d:scene-developer", "adlc-3d:frontend-developer", "ad
 const cases = [];
 for (const rel of paths)
   for (const agent of agents) {
-    const base = { cwd: project, tool_input: { file_path: join(project, rel), content: "AKIA" + "Q".repeat(16) }, ...(agent ? { agent_type: agent } : {}) };
+    const base = { cwd: project, session_id: "golden", ...(agent ? { agent_id: "a1" } : {}), tool_input: { file_path: join(project, rel), content: "AKIA" + "Q".repeat(16) }, ...(agent ? { agent_type: agent } : {}) };
     cases.push(["guard.mjs", { ...base, tool_name: "Write" }]);
     cases.push(["guard.mjs", { ...base, tool_name: "Write", tool_input: { file_path: join(project, rel), content: "plain text" } }]);
     cases.push(["review.mjs", { ...base, tool_name: "Edit", tool_input: { file_path: join(project, rel), old_string: "a", new_string: "b" } }]);
   }
 const run = (hook, input) => {
-  const r = spawnSync(process.execPath, [join(HOOKS, hook)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, ADLC_HOOKS: "", ADLC3D_HOOKS: "" } });
+  const r = spawnSync(process.execPath, [join(HOOKS, hook)], { input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, ADLC_HOOKS: "", ADLC3D_HOOKS: "", ADLC_STATE_DIR: join(root, "state") } });
   return `${r.status}|${r.stdout.split(root).join("<ROOT>").trim()}`;
 };
 const label = (hook, input) => `${hook} ${input.agent_type || "-"} ${input.tool_input.file_path.split(project + "/")[1]}`;

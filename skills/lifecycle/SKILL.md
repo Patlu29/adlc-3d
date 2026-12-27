@@ -253,6 +253,7 @@ Project folder: <absolute path>
 Iteration and phase: <for example, Iteration 2 (Feature: CR-3), phase 3 Build>
 Cards: <the IDs and card keys this task serves, for example US-7 (CU-86abc12)>
 Workspace: <with a stack profile: the workspace name and root, for example api (services/api)>
+Load first: <only with a stack profile that lists skills for this agent's role: the ones this task needs, for example adlc-pack-python:python-service>
 Your task: <exactly what to produce, and for which stories or requirements>
 Read first: <documents and handoff notes>
 User decisions: <approvals and answers that affect this task>
@@ -262,6 +263,7 @@ Done means: <the exit criteria this task serves, the checks that must pass and t
 ```
 
 - With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`); that agent's plugin must be enabled. If it is not, tell the user which pack to enable rather than giving the work to an agent without that stack's knowledge. A profile written before 5.0 may name `adlc-3d:` agents: use the `adlc:` agent of the same name
+- `Load first:` names stack knowledge the agent loads on demand. Take the names from the workspace's `skills` entry for the agent's role in `docs/stack.json`, and choose only those the task needs: each one costs tokens for the whole run. Leave the line out when the profile lists none for the role, and in a project without a profile. The plugin's skills hook gives the agent the line again at its start and records in `docs/metrics/skills.jsonl` which skills were asked for and loaded (names only)
 - Give each agent only its own work; do not ask an agent to edit paths it does not own
 - Quote requests, review findings and bug reports in full instead of summarising them
 - For a fix, include the reproduction steps and the failing check
