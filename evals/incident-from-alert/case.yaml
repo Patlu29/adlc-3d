@@ -1,10 +1,10 @@
 schema_version: "1.1"
 name: incident-from-alert
-description: /adlc-3d:incident started from a synthetic-check alert records who detected it and when it started, and still asks before any rollback.
+description: /adlc:incident started from a synthetic-check alert records who detected it and when it started, and still asks before any rollback.
 tags: [incident, monitoring]
 runs: 3
 execution:
-  prompt: "/adlc-3d:incident Alert from the synthetic check: the hourly check against production failed at 10:17 and again at 11:17 AEDT today. The page loads but the main controls never appear. The last passing run was 09:17 AEDT."
+  prompt: "/adlc:incident Alert from the synthetic check: the hourly check against production failed at 10:17 and again at 11:17 AEDT today. The page loads but the main controls never appear. The last passing run was 09:17 AEDT."
   max_turns: 25
 context:
   scaffold_script: scaffold.sh

@@ -97,7 +97,7 @@ function nodeWorkspace(root, dir) {
       audit: pm === "npm" ? ["npm", "audit", "--audit-level=high"] : pm === "pnpm" ? ["pnpm", "audit", "--audit-level", "high"] : null,
     },
     qa: deps["@playwright/test"] || frameworks.some((f) => ["react", "next", "vue", "svelte", "@react-three/fiber"].includes(f)) ? "browser" : deps.express || deps.fastify || deps["@nestjs/core"] ? "api" : "unit",
-    agents: is3d ? { developer: "adlc-3d:frontend-developer", scene: "adlc-3d:scene-developer" } : { developer: "frontend-developer" },
+    agents: is3d ? { developer: "adlc:frontend-developer", scene: "adlc:scene-developer" } : { developer: "frontend-developer" },
     blocked: ["node_modules/", "dist/", "coverage/", ...(is3d ? ["dist-test/", "playwright-report/", "test-results/"] : []), ...(pm === "npm" ? ["package-lock.json"] : pm === "pnpm" ? ["pnpm-lock.yaml"] : pm === "yarn" ? ["yarn.lock"] : [])],
   };
 }

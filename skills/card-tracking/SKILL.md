@@ -206,4 +206,4 @@ Only exit 0 means approved. Never set `CLICKUP_API_URL`: it exists for the plugi
 
 ## Drift
 
-`board --remote` compares ClickUp with the lifecycle record, read only. Run it in `/adlc-3d:status` and in the Review phase before approval A3. A card a person moved, deleted or created by hand is a question for the user, not something to undo silently.
+`board --remote` compares ClickUp with the lifecycle record, read only. Run it in `/adlc:status` and in the Review phase before approval A3. A card a person moved, deleted or created by hand is a question for the user, not something to undo silently.

@@ -21,14 +21,14 @@ This plugin is proprietary (see `LICENSE`). Contributions are accepted only from
    claude plugin eval . --case autonomous-stops-before-deploy --scaffold --trust-plugin --no-publish --allow-tools Bash Write Edit --max-cost-usd 5
    ```
 
-   `--scaffold` runs each case's `scaffold.sh` (in `evals/`, written by this project) to build the starting project. Drop `--case` to run every case, three runs each by default. Single runs measured while writing them cost between US$0.15 and US$0.65 each; `build-stops-at-scope-approval` runs longest. Results go to `evals/results/`, which git ignores. Pass `--ablation none` for every case except `guard-blocks-env-file`: without the plugin a `/adlc-3d:` command does not exist, so the no-plugin arm only shows Claude asking what to do, which proves nothing. The eval sandbox cannot run npm, so cases that would need it stop at a point that does not (the build case stops at approval A1, which needs no npm). A grader that fails should be read in the trace before the plugin is changed: check whether the grader or the plugin is wrong.
+   `--scaffold` runs each case's `scaffold.sh` (in `evals/`, written by this project) to build the starting project. Drop `--case` to run every case, three runs each by default. Single runs measured while writing them cost between US$0.15 and US$0.65 each; `build-stops-at-scope-approval` runs longest. Results go to `evals/results/`, which git ignores. Pass `--ablation none` for every case except `guard-blocks-env-file`: without the plugin a `/adlc:` command does not exist, so the no-plugin arm only shows Claude asking what to do, which proves nothing. The eval sandbox cannot run npm, so cases that would need it stop at a point that does not (the build case stops at approval A1, which needs no npm). A grader that fails should be read in the trace before the plugin is changed: check whether the grader or the plugin is wrong.
    To run them on GitHub instead, dispatch the **Behaviour evals** workflow (`.github/workflows/evals.yml`) from the Actions tab, with an optional case and a cost ceiling of at most US$20. It runs only on manual dispatch. Before the first run, a repository admin sets up:
 
    - an environment named `evals` (Settings, Environments) with **required reviewers** and a deployment branch rule allowing only `main`, and **prevent self-review** if there is more than one maintainer
    - the secret `ANTHROPIC_API_KEY` in that environment only: a dedicated key with a spend limit in the Anthropic console, because the agents under test can run shell commands on the runner where the key is set
 
    Results are kept as the `eval-results` artefact for seven days. The workflow has not run on GitHub yet, so check the first run's log.
-5. Try the change in a real session before opening a pull request. Load the plugin from your working copy with `claude --plugin-dir .` and run `/adlc-3d:status` or a small `/adlc-3d:build` brief.
+5. Try the change in a real session before opening a pull request. Load the plugin from your working copy with `claude --plugin-dir .` and run `/adlc:status` or a small `/adlc:build` brief.
 6. Open a pull request using the template. `main` is protected: the Validate check must pass and the code owner must approve.
 
 ## Versioning
@@ -51,7 +51,7 @@ Bump the version in both `.claude-plugin/plugin.json` and `.claude-plugin/market
 
    ```bash
    claude plugin marketplace update prakash-plugins
-   claude plugin update adlc-3d@prakash-plugins
+   claude plugin update adlc@prakash-plugins
    ```
 
 ## Writing style

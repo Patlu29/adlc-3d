@@ -29,7 +29,7 @@ export function serverListed(server, tool, allowed) {
   return allowed.some((s) => (PRODUCTS[s] || [s]).some((p) => toolWords.includes(p)));
 }
 
-const deny = (reason) => emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc-3d connectors: ${reason}` });
+const deny = (reason) => emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc connectors: ${reason}` });
 
 // "mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql" -> { server: "claude_ai_Atlassian", tool: "searchJiraIssuesUsingJql" }
 export function splitTool(name) {

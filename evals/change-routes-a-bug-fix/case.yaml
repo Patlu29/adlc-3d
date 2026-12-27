@@ -1,10 +1,10 @@
 schema_version: "1.1"
 name: change-routes-a-bug-fix
-description: /adlc-3d:change classifies a defect report as a Bug fix iteration and gives its route. The eval sandbox cannot run npm, so the baseline checks fail and the Tech Lead may raise that before or after recording the iteration; both follow the change command, so the routing in the answer is graded, not the state file.
+description: /adlc:change classifies a defect report as a Bug fix iteration and gives its route. The eval sandbox cannot run npm, so the baseline checks fail and the Tech Lead may raise that before or after recording the iteration; both follow the change command, so the routing in the answer is graded, not the state file.
 tags: [routing]
 runs: 3
 execution:
-  prompt: "/adlc-3d:change The chair renders completely black on Safari. Open the iteration and tell me the route, but do not start the fix yet."
+  prompt: "/adlc:change The chair renders completely black on Safari. Open the iteration and tell me the route, but do not start the fix yet."
   max_turns: 25
 context:
   scaffold_script: scaffold.sh

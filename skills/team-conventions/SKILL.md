@@ -72,7 +72,7 @@ The plugin's hooks act on every file write inside a project that has `docs/proje
 
 A block is not an error to work around. Do not try another tool, such as a shell command, to make the same write; follow the reason the hook gives, or report it under **Open questions**. A warning after a write needs action: undo an edit outside your paths, and fix or justify each code-rules hit.
 
-The user can switch the hooks off for one project with a line `Hooks: off` in `docs/project-status.md`, or for a session with the environment variable `ADLC3D_HOOKS=off`. Only the user decides this; record it under **Decisions**.
+The user can switch the hooks off for one project with a line `Hooks: off` in `docs/project-status.md`, or for a session with the environment variable `ADLC_HOOKS=off` (or `ADLC3D_HOOKS=off`). Only the user decides this; record it under **Decisions**.
 
 Only the architect adds, removes or upgrades dependencies. If you need a package, request it.
 

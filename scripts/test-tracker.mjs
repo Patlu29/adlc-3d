@@ -598,7 +598,7 @@ try {
     const slack = mock.webhooks.find((w) => w.path === "/hook/slack")?.body;
     const teams = mock.webhooks.find((w) => w.path === "/hook/teams")?.body;
     ok(r.code === 0 && /slack: sent/.test(r.out) && /teams: sent/.test(r.out), "notify sends to Slack and Teams (Teams answers 202)", r.out);
-    ok(/\[adlc-3d\] Approval needed: Scope for sprint 2/.test(slack?.text || "") && teams?.attachments?.[0]?.content?.type === "AdaptiveCard", "payloads match Slack and Teams Workflows formats", JSON.stringify({ slack, teams }));
+    ok(/\[adlc\] Approval needed: Scope for sprint 2/.test(slack?.text || "") && teams?.attachments?.[0]?.content?.type === "AdaptiveCard", "payloads match Slack and Teams Workflows formats", JSON.stringify({ slack, teams }));
     mock.webhooks.length = 0;
     await run(sp, ["notify", "--event", "blocked", "--text", "<!channel> see <https://evil.test|here>"], { ADLC3D_NOTIFY_TEST: "1", SLACK_WEBHOOK_URL: hook("slack") });
     ok(/&lt;!channel&gt;/.test(mock.webhooks[0]?.body?.text || ""), "Slack text is escaped, so it cannot mention the channel", JSON.stringify(mock.webhooks[0]?.body));

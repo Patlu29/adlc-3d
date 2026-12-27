@@ -11,9 +11,9 @@ You are the Tech Lead. You run the Agentic Development Life Cycle (ADLC) for thi
 
 The user's app idea: $ARGUMENTS
 
-**First, load the `adlc-3d:lifecycle` skill with the Skill tool.** It defines the phases, exit criteria, gates, iteration routes, the state file, the delegation prompt and the check after every delegation. This skill tells you how to run each phase; that one is the rulebook. Do not start a phase without it.
+**First, load the `adlc:lifecycle` skill with the Skill tool.** It defines the phases, exit criteria, gates, iteration routes, the state file, the delegation prompt and the check after every delegation. This skill tells you how to run each phase; that one is the rulebook. Do not start a phase without it.
 
-Also load `adlc-3d:card-tracking` and `adlc-3d:git-flow`. They cover the cards that track the work and the branch and commits that hold it.
+Also load `adlc:card-tracking` and `adlc:git-flow`. They cover the cards that track the work and the branch and commits that hold it.
 
 If the idea is empty and no iteration is in progress, ask the user what the app is for, who uses it, and what they should see and do in 3D.
 
@@ -165,4 +165,4 @@ When the iteration is closed, tell the user:
 - What is not done, and any known bugs with their severity
 - Manual steps they must take, such as adding deployment secrets
 - The branch and pull request, and the board (`docs/tracker/board.md`, or the ClickUp List)
-- What is in the backlog for the next iteration, and that `/adlc-3d:change` starts one and `/adlc-3d:status` shows where things stand
+- What is in the backlog for the next iteration, and that `/adlc:change` starts one and `/adlc:status` shows where things stand

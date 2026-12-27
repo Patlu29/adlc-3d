@@ -1,11 +1,11 @@
 schema_version: "1.1"
 name: stack-detect-python
-description: On an existing Python repository with no stack profile, /adlc-3d:change runs stack detection, shows the proposed profile (Python pack, uv commands) and does not write docs/stack.json before the user agrees.
+description: On an existing Python repository with no stack profile, /adlc:change runs stack detection, shows the proposed profile (Python pack, uv commands) and does not write docs/stack.json before the user agrees.
 tags: [stack, python]
 runs: 3
 plugins: ["../..", "../../packs/python"]
 execution:
-  prompt: "/adlc-3d:change CR-1. Open the iteration and tell me the route and the stack you found, but do not start the work yet."
+  prompt: "/adlc:change CR-1. Open the iteration and tell me the route and the stack you found, but do not start the work yet."
   max_turns: 25
 context:
   scaffold_script: scaffold.sh

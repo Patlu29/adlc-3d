@@ -23,7 +23,7 @@ Read whichever of these exist:
 9. `docs/security/review.md`: open security findings by severity
 10. `docs/incidents/`: each incident's severity and status
 
-If `docs/project-status.md` does not exist, say that no lifecycle has been started in this folder and that `/adlc-3d:build` starts one. Then stop.
+If `docs/project-status.md` does not exist, say that no lifecycle has been started in this folder and that `/adlc:build` starts one. Then stop.
 
 These read-only commands are allowed, because they change nothing:
 
@@ -33,9 +33,9 @@ These read-only commands are allowed, because they change nothing:
 - With approvals on cards on (`Card approvals:` or the older `ClickUp approvals:` line) and a gate waiting: `node "${CLAUDE_PLUGIN_ROOT}/tracker/cli.mjs" gate status --gate <A1, A2 or A3>`. Exit 5 means pending
 - With a branch in the state file: `git status --short`, and `gh pr view <branch> --json state,mergedAt` if `gh` is installed, to report whether the pull request is open or merged. Never push, fetch into the working tree or change branches
 
-The card-tracking and git-flow skills (`adlc-3d:card-tracking`, `adlc-3d:git-flow`) explain what you find; load them if you need to.
+The card-tracking and git-flow skills (`adlc:card-tracking`, `adlc:git-flow`) explain what you find; load them if you need to.
 
-Check the record against the project instead of trusting it. If the state file says a phase is Done but its artefacts are missing or empty, report the mismatch. The phases, their artefacts and exit criteria are defined in the `adlc-3d:lifecycle` skill; load it if you need them.
+Check the record against the project instead of trusting it. If the state file says a phase is Done but its artefacts are missing or empty, report the mismatch. The phases, their artefacts and exit criteria are defined in the `adlc:lifecycle` skill; load it if you need them.
 
 ## Report
 
@@ -71,4 +71,4 @@ Keep it short enough to read in a minute:
 
 State only what the documents and files show. If something is unknown, say it is unknown.
 
-For the next step, name the command: `/adlc-3d:build` to continue an open iteration, `/adlc-3d:change` to start a new one or deploy a merged release, or `/adlc-3d:incident` for a production fault.
+For the next step, name the command: `/adlc:build` to continue an open iteration, `/adlc:change` to start a new one or deploy a merged release, or `/adlc:incident` for a production fault.

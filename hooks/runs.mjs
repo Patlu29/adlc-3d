@@ -56,7 +56,7 @@ function metricsOff(root) {
   }
 }
 
-// "adlc-3d:architect" -> "architect", and a stack pack's agent such as
+// "adlc:architect" (or "adlc-3d:architect" from before 5.0) -> "architect", and a stack pack's agent such as
 // "adlc-pack-python:python-developer" -> "python-developer"; any other plugin's agent is not logged.
 function shortAgent(type) {
   if (typeof type !== "string" || !type) return null;

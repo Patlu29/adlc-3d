@@ -71,7 +71,7 @@ if (plugin && marketplace) {
       `version ${entry.version} does not match plugin.json ${plugin.version}`
     );
   }
-  if (!/^\d+\.\d+\.\d+$/.test(plugin.version ?? "")) {
+  if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(plugin.version ?? "")) {
     fail(".claude-plugin/plugin.json", "version is not in the form 1.2.3");
   }
 }
@@ -265,7 +265,7 @@ if (existsSync(evalsDir)) {
     if (!/^graders:\s*$/m.test(text) || !/^\s+-\s+name:/m.test(text)) fail(rel, "has no graders");
     const scaffold = /^\s+scaffold_script:\s*(\S+)/m.exec(text);
     if (scaffold && !existsSync(join(evalsDir, name, scaffold[1]))) fail(rel, `scaffold_script ${scaffold[1]} does not exist`);
-    for (const m of text.matchAll(/\/adlc-3d:([\w-]+)/g)) if (!skills.has(m[1])) fail(rel, `prompt uses /adlc-3d:${m[1]}, which is not a skill`);
+    for (const m of text.matchAll(/\/adlc(?:-3d)?:([\w-]+)/g)) if (!skills.has(m[1])) fail(rel, `prompt uses /adlc:${m[1]}, which is not a skill`);
   }
   if (!cases) fail("evals/", "has no case.yaml");
 }

@@ -84,7 +84,7 @@ Write the body to a temporary file first, from the release readiness report: the
 
 Agents never merge, and the Tech Lead never merges on its own. The user, or the team's review process, merges the pull request.
 
-Check whether it was merged, read only, in `/adlc-3d:status`, at the start of `/adlc-3d:change`, and when closing the iteration:
+Check whether it was merged, read only, in `/adlc:status`, at the start of `/adlc:change`, and when closing the iteration:
 
 ```bash
 gh pr view <branch> --json state,mergedAt

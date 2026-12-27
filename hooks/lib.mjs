@@ -1,4 +1,4 @@
-// Shared helpers for the adlc-3d hooks.
+// Shared helpers for the adlc hooks.
 //
 // Safety rules for every hook in this folder:
 // - Act only on files inside an ADLC project: a folder with docs/project-status.md
@@ -8,7 +8,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-export const PLUGIN = "adlc-3d";
+export const PLUGIN = "adlc";
+// The plugin's name before 5.0. Agents, settings and run logs written under it keep working.
+export const LEGACY_PLUGIN = "adlc-3d";
 export const STATUS_FILE = join("docs", "project-status.md");
 
 export const AGENTS = [
@@ -145,7 +147,8 @@ export async function readInput() {
 }
 
 export function hooksDisabled(root) {
-  if (String(process.env.ADLC3D_HOOKS || "").toLowerCase() === "off") return true;
+  // ADLC_HOOKS, or ADLC3D_HOOKS from before 5.0.
+  if ([process.env.ADLC_HOOKS, process.env.ADLC3D_HOOKS].some((v) => String(v || "").toLowerCase() === "off")) return true;
   try {
     return /^\s*Hooks:\s*off\b/im.test(readFileSync(join(root, STATUS_FILE), "utf8"));
   } catch {
@@ -180,7 +183,8 @@ export function agentName(input) {
   if (!type) return "";
   const pack = PACK_AGENT.exec(type);
   if (pack) return pack[1];
-  const short = type.startsWith(`${PLUGIN}:`) ? type.slice(PLUGIN.length + 1) : type;
+  const prefix = [PLUGIN, LEGACY_PLUGIN].find((p) => type.startsWith(`${p}:`));
+  const short = prefix ? type.slice(prefix.length + 1) : type;
   return AGENTS.includes(short) ? short : null;
 }
 

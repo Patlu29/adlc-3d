@@ -34,7 +34,7 @@ function blockedFor(root, caseless) {
 }
 
 function deny(reason) {
-  emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc-3d guard: ${reason}` });
+  emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc guard: ${reason}` });
 }
 
 export function check(input) {

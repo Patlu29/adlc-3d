@@ -37,7 +37,7 @@ The ADLC is a software development life cycle run by a team of agents and steere
 
 A phase that an iteration does not need is recorded as **Skipped** with the reason. It is never left blank.
 
-**Monitoring.** A deployed app is watched in production as the monitoring skill describes: service-level objectives are written in Plan, the provider (or none, leaving only the synthetic check) is decided at A2 because it sends visitors' data to a third party, the devops-engineer sets up the `## Monitoring` section and the synthetic check in 6a, the qa-engineer checks in 6b that the deployed site reports, and in phase 7 the Tech Lead records each objective against its target since the release, asking the user for figures only they can see. An alert from the synthetic check is an issue labelled `alert`; `/adlc-3d:incident` turns it into an incident.
+**Monitoring.** A deployed app is watched in production as the monitoring skill describes: service-level objectives are written in Plan, the provider (or none, leaving only the synthetic check) is decided at A2 because it sends visitors' data to a third party, the devops-engineer sets up the `## Monitoring` section and the synthetic check in 6a, the qa-engineer checks in 6b that the deployed site reports, and in phase 7 the Tech Lead records each objective against its target since the release, asking the user for figures only they can see. An alert from the synthetic check is an issue labelled `alert`; `/adlc:incident` turns it into an incident.
 
 **Research.** The researcher runs on request in any phase, when a decision or a task needs facts from outside the repository: a library or framework the team has not used, version behaviour, API limits and pricing pages, standards, licences, security advisories, or a stack no enabled pack covers. The Tech Lead delegates one question at a time with what it is for; the answer is a cited, dated file in `docs/research/` that the asking agent reads. Use it before Design decides on an unfamiliar technology, and whenever an agent's handoff asks for it. It never blocks a gate on its own, and it is recorded as Skipped only when the user asked for research and it was not done.
 
@@ -48,7 +48,7 @@ The security-engineer runs when the iteration touches authentication, uploads or
 Phase 6 has two parts, because a release is approved before the user merges it and deployed after:
 
 1. **6a Prepare**, straight after A3: the devops-engineer prepares the pipeline, hosting, `docs/deployment.md` and the `CHANGELOG.md` entry for the release version. Phase 7 then runs, and the iteration closes with the release recorded as awaiting merge and deploy if it is not deployed yet.
-2. **6b Deploy**, once the user has merged the change and asks for it to be deployed (a hotfix for an incident deploys from its own branch before it is merged, as the incident command describes), in this session or a later one (`/adlc-3d:change` and `/adlc-3d:status` pick it up):
+2. **6b Deploy**, once the user has merged the change and asks for it to be deployed (a hotfix for an incident deploys from its own branch before it is merged, as the incident command describes), in this session or a later one (`/adlc:change` and `/adlc:status` pick it up):
    1. Deploy the merged build to staging, on the user's explicit approval. The staging deploy is a manual run that takes the commit SHA, so nothing reaches staging by merging alone.
    2. The qa-engineer runs the deployed spec against the staging address; the result goes in `docs/qa-report.md`.
    3. **Approval UAT**: the user, or a named UAT approver in ClickUp, signs off the build on staging. UAT is asked for in every approval mode, Autonomous included, because it is a person accepting the product.
@@ -128,7 +128,7 @@ Each iteration has a number, a type and a route. The Tech Lead chooses the type 
 | Bug fix | A defect report | 1 only if the criterion itself was wrong, 3 for the owning agent, 4 for the fix plus the full regression suite, 5 as a short review, 6, 7 |
 | Performance | A missed budget or a slow app | 4, where the performance-optimiser measures and optimises and the qa-engineer runs the regression suite; 3 only for fixes outside the optimiser's own paths, followed by 4 again; then 5, 6, 7 |
 | Operations | Pipeline or hosting only | 6a to prepare the change, 5 as a short review of the workflow and hosting files, A3, then 7, and 6b if the user wants it deployed. Nothing is merged or deployed before A3 |
-| Incident | A production fault, through `/adlc-3d:incident` | Mitigate first (rollback or a fix forward, each deploy on the user's approval), then a Bug fix iteration for the cause, then the postmortem |
+| Incident | A production fault, through `/adlc:incident` | Mitigate first (rollback or a fix forward, each deploy on the user's approval), then a Bug fix iteration for the cause, then the postmortem |
 
 Rules for every route:
 
@@ -261,7 +261,7 @@ Constraints: <environment notes, what not to touch>
 Done means: <the exit criteria this task serves, the checks that must pass and the evidence to report>
 ```
 
-- With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`); that agent's plugin must be enabled. If it is not, tell the user which pack to enable rather than giving the work to an agent without that stack's knowledge
+- With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`); that agent's plugin must be enabled. If it is not, tell the user which pack to enable rather than giving the work to an agent without that stack's knowledge. A profile written before 5.0 may name `adlc-3d:` agents: use the `adlc:` agent of the same name
 - Give each agent only its own work; do not ask an agent to edit paths it does not own
 - Quote requests, review findings and bug reports in full instead of summarising them
 - For a fix, include the reproduction steps and the failing check
