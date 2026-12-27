@@ -28,10 +28,12 @@ const stateDir = () => process.env.ADLC_STATE_DIR || join(tmpdir(), "adlc-state"
 // Skills that moved to the 3D pack in 5.0.0-beta.3; an old "adlc:" or "adlc-3d:" name for one of
 // them means the pack's skill. Any other "adlc-3d:x" from before 5.0 is "adlc:x".
 export const MOVED_TO_3D = ["threejs-scene", "pbr-materials", "shader-authoring", "gltf-asset-pipeline", "asset-compression", "webgl-performance", "debugging-3d", "3d-interaction-patterns", "3d-tech-stack", "visual-regression", "project-structure", "react-ui-overlay", "state-management", "design-system", "playwright-testing", "api-conventions", "auth-patterns", "static-hosting", "ci-cd-pipeline", "monitoring"];
+// Skills the 3D pack added after the move; an "adlc:" name for one of them is a slip for the pack's.
+export const ADDED_IN_3D = ["code-rules-typescript"];
 export const normalSkill = (name) => {
   const text = String(name || "").trim();
   const old = /^adlc(?:-3d)?:(.+)$/.exec(text);
-  if (old && MOVED_TO_3D.includes(old[1])) return `adlc-pack-3d-web:${old[1]}`;
+  if (old && (MOVED_TO_3D.includes(old[1]) || ADDED_IN_3D.includes(old[1]))) return `adlc-pack-3d-web:${old[1]}`;
   return text.replace(/^adlc-3d:/, "adlc:");
 };
 

@@ -9,11 +9,12 @@ import { agentName, emit, failOpen, findProjectRoot, hooksDisabled, loadProfile,
 const CODE_FILE = /^(src|server|tests)\/.+\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const MAX_HITS = 10;
 
-// The self-review search from the code-rules skill. A suppression with a reason after "--"
+// The self-review search from the code-rules-typescript skill (3D pack); the message still says
+// "code-rules" as it did in 4.x. A suppression with a reason after "--"
 // (eslint-disable-next-line rule -- reason) is allowed, as is a skip with a comment on the line.
 // Rules marked "code" run on the line with string contents removed, so prose inside a string
 // ("Note: any value") is not flagged.
-const RULES = [
+export const RULES = [
   ["console.log", /console\.log\(/, "code"],
   ["any type", /:\s*any\b|\bas any\b|<any>/, "code"],
   ["@ts-ignore", /@ts-ignore/],
@@ -29,7 +30,7 @@ const STRING = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
 
 // Python rules, used only in projects with a stack profile (docs/stack.json). "test" rules are
 // skipped in test files.
-const PY_RULES = [
+export const PY_RULES = [
   ["print() left in", /^\s*print\(/, "code"],
   ["bare except", /^\s*except\s*:/, "code"],
   ["except Exception: pass", /except\s+Exception\s*(?:as\s+\w+)?\s*:\s*pass\b/, "code"],

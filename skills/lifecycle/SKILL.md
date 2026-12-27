@@ -264,19 +264,20 @@ Done means: <the exit criteria this task serves, the checks that must pass and t
 
 - **Developers come from a stack pack.** In a 3D project the scene-developer, technical-artist, performance-optimiser, frontend-developer and backend-developer are in the 3D pack: delegate to `adlc-pack-3d-web:<name>`. With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`). A profile or handoff written before 5.0.0-beta.3 may name `adlc:` or `adlc-3d:` for one of those five: use the `adlc-pack-3d-web:` agent of the same name. The agent's plugin must be enabled; if it is not, tell the user which pack to install (`claude plugin install adlc-pack-3d-web@prakash-plugins`) rather than giving the work to an agent without that stack's knowledge
 - **`Load first:` names stack knowledge a core agent loads on demand.** Choose only the skills this task needs: each one costs tokens for the whole run. Take them from the agent's role list:
-  - with a stack profile, the workspace's `skills` entry for the role in `docs/stack.json`;
-  - in a 3D project without a profile (including a new one, before it has a `package.json`), or a `3d-web` workspace whose `skills` is empty (profiles written before beta.3), the 3D list below;
+  - with a stack profile, the workspace's `skills` entry for the role in `docs/stack.json`. For a `3d-web` workspace, also take any skill the 3D list below has for the role that the entry lacks (profiles written by earlier betas miss the newer ones); for a plain TypeScript or JavaScript workspace (`generic`), `adlc-pack-3d-web:code-rules-typescript` for the architect, qa-engineer, security-engineer and code-reviewer;
+  - in a 3D project without a profile (including a new one, before it has a `package.json`), the 3D list below;
   - otherwise there is no list: leave the line out.
 
   | Role | 3D list (`adlc-pack-3d-web:`) |
   |---|---|
-  | architect | 3d-tech-stack, project-structure, state-management |
+  | architect | 3d-tech-stack, project-structure, state-management, code-rules-typescript |
   | ux-ui-designer | design-system, 3d-interaction-patterns |
-  | qa-engineer | playwright-testing, visual-regression, debugging-3d |
-  | security-engineer | auth-patterns, static-hosting |
+  | qa-engineer | playwright-testing, visual-regression, debugging-3d, code-rules-typescript |
+  | security-engineer | auth-patterns, static-hosting, code-rules-typescript |
   | devops-engineer | ci-cd-pipeline, static-hosting, monitoring |
+  | code-reviewer | code-rules-typescript |
 
-  For example, the architect's first design of a new 3D app needs all three of its skills, but a review of one changed panel needs none. The plugin's skills hook gives the agent the line again at its start and records in `docs/metrics/skills.jsonl` which skills were asked for and loaded (names only). Pack agents (the developers) preload their own knowledge and need no line
+  Some tasks always need `code-rules-typescript`, because core `code-rules` holds only the rules that are true in every language: every code review of a diff with TypeScript, TSX or JavaScript; the architect's scaffold and release review; the security-engineer's review at phase 5; and any qa-engineer task that writes or changes specs. Otherwise, for example, the architect's first design of a new 3D app needs its first three skills, while a design review of one changed panel needs none. The plugin's skills hook gives the agent the line again at its start and records in `docs/metrics/skills.jsonl` which skills were asked for and loaded (names only). Pack agents (the developers) preload their own knowledge and need no line
 - Give each agent only its own work; do not ask an agent to edit paths it does not own
 - Quote requests, review findings and bug reports in full instead of summarising them
 - For a fix, include the reproduction steps and the failing check

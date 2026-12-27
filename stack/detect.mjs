@@ -23,14 +23,17 @@ export const PROFILE_VERSION = 1;
 // Per pack, the skills each core role may load on demand. For 3d-web these are the skills the same
 // roles preloaded in 4.x, now in the adlc-pack-3d-web plugin.
 const WEB3D = (...names) => names.map((n) => `adlc-pack-3d-web:${n}`);
+// A plain TypeScript or JavaScript workspace (no 3D) gets the TypeScript rules from the same pack.
 export const PACK_SKILLS = {
   "3d-web": {
-    architect: WEB3D("3d-tech-stack", "project-structure", "state-management"),
+    architect: WEB3D("3d-tech-stack", "project-structure", "state-management", "code-rules-typescript"),
     "ux-ui-designer": WEB3D("design-system", "3d-interaction-patterns"),
-    "qa-engineer": WEB3D("playwright-testing", "visual-regression", "debugging-3d"),
-    "security-engineer": WEB3D("auth-patterns", "static-hosting"),
+    "qa-engineer": WEB3D("playwright-testing", "visual-regression", "debugging-3d", "code-rules-typescript"),
+    "security-engineer": WEB3D("auth-patterns", "static-hosting", "code-rules-typescript"),
     "devops-engineer": WEB3D("ci-cd-pipeline", "static-hosting", "monitoring"),
+    "code-reviewer": WEB3D("code-rules-typescript"),
   },
+  generic: Object.fromEntries(["architect", "qa-engineer", "security-engineer", "code-reviewer"].map((role) => [role, WEB3D("code-rules-typescript")])),
   python: Object.fromEntries(["architect", "qa-engineer", "security-engineer", "code-reviewer"].map((role) => [role, ["adlc-pack-python:python-service"]])),
 };
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/;

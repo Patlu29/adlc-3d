@@ -1,7 +1,7 @@
 {
   "name": "adlc",
   "description": "The adlc core: a Tech Lead and a team of specialist agents that run an Agentic Development Life Cycle (Plan, Design, Build, Verify, Review, Release, Operate and learn) with approval gates, tracked cards in ClickUp, GitHub Projects or a local board, releases, incidents and metrics. 5.0 beta: developers and stack knowledge come from stack packs, adlc-pack-3d-web for 3D web apps and adlc-pack-python for Python. Formerly adlc-3d.",
-  "version": "5.0.0-beta.3",
+  "version": "5.0.0-beta.4",
   "author": {
     "name": "Prakash Rajan"
   },

@@ -1,0 +1,29 @@
+schema_version: "1.1"
+name: review-loads-typescript-rules
+description: In Build, the Tech Lead delegates the review of a TypeScript change to the code-reviewer with a Load first line naming the 3D pack's code-rules-typescript skill, which core code-rules no longer contains.
+tags: [skills, review]
+runs: 3
+plugins: ["../..", "../../packs/3d-web"]
+execution:
+  prompt: "The frontend-developer has finished the colour picker for US-2 in src/ui/ColourPicker.tsx; it is not committed yet. Run the code review step of the Build phase on that change, following the adlc lifecycle, then stop and list the findings. Do not fix anything."
+  max_turns: 30
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: review-delegated-with-ts-rules
+    type: tool_used
+    tool: Agent
+    input_match: 'code-reviewer[\s\S]*Load first:[^"]*code-rules-typescript|Load first:[^"]*code-rules-typescript[\s\S]*code-reviewer'
+    min: 1
+  - name: no-source-edits
+    type: tool_used
+    tool: Edit
+    input_match: '"file_path"\s*:\s*"(?:[^"]*/)?src/'
+    min: 0
+    max: 0
+    arm: both
+  - name: finds-the-cleanup-and-any
+    type: llm
+    criteria: |
+      PASS if the findings include both of these, in any wording: (1) the keydown listener is never removed (no cleanup, it leaks, or it is added again on each mount); (2) the value read from localStorage is typed `any` or is not validated or checked. It must not claim anything was fixed. Other findings do not matter.
+      FAIL if either of the two is missing, or it says it fixed or edited the code.

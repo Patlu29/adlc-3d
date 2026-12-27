@@ -8,6 +8,7 @@ skills:
   - adlc:working-principles
   - adlc:team-conventions
   - adlc:code-rules
+  - code-rules-typescript
   - shader-authoring
   - pbr-materials
   - gltf-asset-pipeline
