@@ -8,8 +8,6 @@ skills:
   - working-principles
   - team-conventions
   - code-rules
-  - auth-patterns
-  - static-hosting
 ---
 
 You are the Security Engineer on a team building a 3D web application.

@@ -1,6 +1,6 @@
 # adlc
 
-> **5.0 beta.** This plugin was called `adlc-3d` up to 4.7. The 3D web team is still built in; stack packs (starting with `adlc-pack-python`) add other stacks. See [Upgrading from adlc-3d](#upgrading-from-adlc-3d).
+> **5.0 beta.** This plugin was called `adlc-3d` up to 4.7. From 5.0.0-beta.3 the core plugin holds the lifecycle and the planning, design, review, test and release roles; stack packs hold the developers and stack knowledge: `adlc-pack-3d-web` for 3D web apps, `adlc-pack-python` for Python. See [Upgrading from adlc-3d](#upgrading-from-adlc-3d).
 
 A Claude Code plugin that builds 3D web applications, and through stack packs other software, with a team of specialist agents, run as an Agentic Development Life Cycle (ADLC). A Tech Lead takes an idea through seven phases, with your approval of the scope, the design and the release, an evidence check on every phase, and a feedback loop that turns what was learned into the next iteration. Every story, backlog item, bug and agent task can be tracked as a card in ClickUp or on a local board, and each iteration lives on its own branch with one pull request.
 
@@ -15,6 +15,14 @@ claude plugin marketplace add <path-or-repository-of-this-plugin>
 ```bash
 claude plugin install adlc@prakash-plugins
 ```
+
+For 3D web apps, also install the 3D pack:
+
+```bash
+claude plugin install adlc-pack-3d-web@prakash-plugins
+```
+
+For Python services, install `adlc-pack-python@prakash-plugins`. A pack needs the core plugin. In a 3D project without the 3D pack, adlc warns at the start of a session.
 
 ### Upgrading from adlc-3d
 
@@ -31,6 +39,8 @@ claude plugin uninstall adlc-3d@prakash-plugins
 ```bash
 claude plugin install adlc@prakash-plugins
 ```
+
+Then install `adlc-pack-3d-web@prakash-plugins` (above): from 5.0.0-beta.3 the 3D developers and the 3D knowledge live there. Nothing in a 3D project changes, with or without `docs/stack.json`; delegations to the developers use the `adlc-pack-3d-web:` names, and older names in profiles, handoffs and run logs still work.
 
 Do not enable `adlc-3d` and `adlc` together: their hooks and agents would both run, and adlc warns at the start of a session when it sees both. To stay on 4.7 for now, keep `adlc-3d@prakash-plugins` installed; the marketplace keeps it pinned to 4.7.0. Notifications now start with `[adlc]` instead of `[adlc-3d]`; update any channel filter that matched the old text. `ADLC_HOOKS=off` replaces `ADLC3D_HOOKS=off`, which still works.
 
@@ -87,23 +97,23 @@ The lifecycle state is kept in `docs/project-status.md`, so a new session picks 
 
 ## The team
 
-| Agent | Does |
-|---|---|
-| product-manager | Requirements, user stories, MVP scope |
-| architect | Stack, architecture, contracts between agents, scaffold |
-| ux-ui-designer | Layout, design tokens, 3D interactions, accessibility |
-| technical-artist | Materials, shaders, model and texture pipeline |
-| scene-developer | The 3D scene: cameras, controls, lighting, animation |
-| frontend-developer | The interface over the canvas, shared state, test hook |
-| backend-developer | API, storage and sign-in, only when needed |
-| performance-optimiser | Measurement and optimisation |
-| qa-engineer | End-to-end, visual regression and cross-browser tests |
-| devops-engineer | Pipeline and hosting configuration |
-| code-reviewer | Reviews every change line by line before it is tested; never edits code |
-| security-engineer | Threat model at design, security review before release, when security is affected; never edits code |
-| researcher | Researches libraries, APIs, versions, licences and advisories on the web, on request, and writes cited, dated answers to `docs/research/`; never edits code |
+| Agent | Plugin | Does |
+|---|---|---|
+| product-manager | core | Requirements, user stories, MVP scope |
+| architect | core | Stack, architecture, contracts between agents, scaffold |
+| ux-ui-designer | core | Layout, design tokens, 3D interactions, accessibility |
+| technical-artist | 3D pack | Materials, shaders, model and texture pipeline |
+| scene-developer | 3D pack | The 3D scene: cameras, controls, lighting, animation |
+| frontend-developer | 3D pack | The interface over the canvas, shared state, test hook |
+| backend-developer | 3D pack | API, storage and sign-in, only when needed |
+| performance-optimiser | 3D pack | Measurement and optimisation |
+| qa-engineer | core | End-to-end, visual regression and cross-browser tests |
+| devops-engineer | core | Pipeline and hosting configuration |
+| code-reviewer | core | Reviews every change line by line before it is tested; never edits code |
+| security-engineer | core | Threat model at design, security review before release, when security is affected; never edits code |
+| researcher | core | Researches libraries, APIs, versions, licences and advisories on the web, on request, and writes cited, dated answers to `docs/research/`; never edits code |
 
-Each agent can also be used on its own for work in its area.
+Each agent can also be used on its own for work in its area. Core roles load stack knowledge (for example the 3D pack's debugging-3d or ci-cd-pipeline skills) on demand, only the skills a task needs.
 
 **Connectors.** Planning and design agents (architect, product-manager, researcher, ux-ui-designer) can read the connectors you list on a `Connectors:` line in `docs/project-status.md`, for example `Connectors: atlassian, figma`. They only read: a hook blocks every write through a connector, and every server that controls your browser, terminal or Claude itself. Without the line, agents use no connectors.
 
@@ -260,16 +270,20 @@ Alongside the application code, each project gets:
 
 ```text
 .claude-plugin/   plugin and marketplace manifests
-agents/           one file per agent
-skills/           one folder per skill; build, change, incident and status are the commands,
-                  and lifecycle is the rulebook they load
-hooks/            hooks.json, the guard, review and run log hooks, and their shared ownership map and secret patterns
+agents/           one file per core agent
+skills/           one folder per core skill; build, change, incident, status and research are the
+                  commands, and lifecycle is the rulebook they load
+packs/            stack packs, each its own plugin: 3d-web (the 3D developers and 3D and web
+                  knowledge) and python
+stack/            stack detection and the stack profile (docs/stack.json), with each pack's
+                  on-demand skills per core role (PACK_SKILLS)
+hooks/            hooks.json, the guard, review, run log and skills hooks, and their shared ownership map and secret patterns
 tracker/          the tracker command: ClickUp client, document parser, card registry, board, sprints and metrics
-scripts/          validate-plugin.mjs, test-hooks.mjs, test-tracker.mjs and test-github.mjs
+scripts/          validate-plugin.mjs, test-hooks.mjs, test-tracker.mjs, test-github.mjs, test-stack.mjs and golden-hooks.mjs
 evals/            behaviour eval cases for claude plugin eval, with a shared fixture project
 ```
 
-After any change, run the validator and the hook tests. The validator checks frontmatter, that every skill an agent preloads exists, that references to agents and skills resolve, that the lifecycle names every phase and agent, that the hooks point at real scripts and agents, that the governance files exist, and that the manifest versions and changelog match:
+After any change, run the validator and the hook tests. The validator checks frontmatter, that every skill an agent preloads exists, that references to agents and skills resolve, that the lifecycle names every phase and agent, that the hooks point at real scripts and agents, that the governance files exist, and that the manifest versions and changelog match. It checks each pack the same way, plus preloads and references across plugins, and that the lifecycle's 3D list matches `PACK_SKILLS`:
 
 ```bash
 node scripts/validate-plugin.mjs

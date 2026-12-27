@@ -355,6 +355,25 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   file(join(proj, ".claude", "settings.local.json"), JSON.stringify({ enabledPlugins: { "adlc-3d@prakash-plugins": false } }));
   check(start(proj) === "", "a later settings file that disables adlc-3d wins");
   check(spawnSync(process.execPath, [join(HOOKS, "session-start.mjs")], { input: "nope", encoding: "utf8" }).status === 0, "malformed input exits 0");
+
+  // The 3D pack warning.
+  const p3 = join(work, "three-app");
+  file(join(p3, "package.json"), JSON.stringify({ dependencies: { three: "0.170.0" } }));
+  check(!/3D project/.test(start(p3)), "no pack warning outside an adlc project, even with three");
+  file(join(p3, "docs", "project-status.md"), "# Project status\n");
+  file(join(p3, "src", "x.ts"), "");
+  const warn = start(join(p3, "src"));
+  check(/this is a 3D project/.test(warn) && /claude plugin install adlc-pack-3d-web@prakash-plugins/.test(warn) && /--plugin-dir/.test(warn), "an adlc 3D project without the pack enabled is warned, from a sub-folder too", warn);
+  file(join(p3, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "adlc-pack-3d-web@prakash-plugins": true } }));
+  check(start(p3) === "", "no warning once the pack is enabled");
+  const plainNode = join(work, "plain-node");
+  file(join(plainNode, "docs", "project-status.md"), "# Project status\n");
+  file(join(plainNode, "package.json"), JSON.stringify({ dependencies: { express: "4" } }));
+  check(start(plainNode) === "", "no pack warning for a project that is not 3D");
+  const prof = join(work, "profiled-3d");
+  file(join(prof, "docs", "project-status.md"), "# Project status\n");
+  file(join(prof, "docs", "stack.json"), JSON.stringify({ version: 1, workspaces: [{ name: "web", root: "web", pack: "3d-web" }], ownership: [], blockedPaths: [] }));
+  check(/this is a 3D project/.test(start(prof)), "a profile with a 3d-web workspace counts as 3D, without a root package.json");
 }
 
 // ---------- on-demand skills (skills.mjs) ----------
@@ -376,12 +395,13 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   const log = (root) => (existsSync(join(root, "docs", "metrics", "skills.jsonl")) ? readFileSync(join(root, "docs", "metrics", "skills.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
   const { loadFirst, handle, PENDING_MS } = await import(join(HOOKS, "skills.mjs"));
 
-  check(JSON.stringify(loadFirst(prompt)) === JSON.stringify(["adlc-pack-python:python-service", "adlc:threejs-scene"]), "Load first parses, maps adlc-3d: to adlc: and drops unqualified names");
+  check(JSON.stringify(loadFirst(prompt)) === JSON.stringify(["adlc-pack-python:python-service", "adlc-pack-3d-web:threejs-scene"]), "Load first parses, maps a moved skill's old name to the 3D pack and drops unqualified names");
+  check(JSON.stringify(loadFirst("Load first: adlc:debugging-3d, adlc-3d:lifecycle, adlc:code-rules")) === JSON.stringify(["adlc-pack-3d-web:debugging-3d", "adlc:lifecycle", "adlc:code-rules"]), "only skills that moved to the 3D pack are renamed to it");
   check(loadFirst("no line").length === 0 && loadFirst(null).length === 0, "no Load first line gives no skills");
 
   check(hook(call(proj, "t1")).out === "", "queuing prints nothing and never decides permission");
   const ctx = hook(start(proj, "a1")).out;
-  check(/"hookEventName":"SubagentStart"/.test(ctx) && /adlc-pack-python:python-service, adlc:threejs-scene/.test(ctx), "the starting agent gets its Load first line as context", ctx);
+  check(/"hookEventName":"SubagentStart"/.test(ctx) && /adlc-pack-python:python-service, adlc-pack-3d-web:threejs-scene/.test(ctx), "the starting agent gets its Load first line as context", ctx);
   check(hook(start(proj, "a2")).out === "", "an entry is taken once only");
   hook(load(proj, "a1", "adlc-pack-python:python-service"));
   hook(load(proj, "a1", "adlc-3d:threejs-scene", "adlc:architect", false));
@@ -390,7 +410,7 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   const events = log(proj);
   check(events.length === 3 && events[0].event === "requested" && events[0].agentId === "a1" && events[0].skills.length === 2, "the request is recorded with the agent and skills", JSON.stringify(events));
   check(events[1].event === "loaded" && events[1].skill === "adlc-pack-python:python-service" && events[1].ok === true, "a load is recorded");
-  check(events[2].skill === "adlc:threejs-scene" && events[2].ok === false, "a failed load is recorded as failed, with the new prefix");
+  check(events[2].skill === "adlc-pack-3d-web:threejs-scene" && events[2].ok === false, "a failed load is recorded as failed, under the skill's 3D pack name");
   check(!JSON.stringify(events).includes("Your task"), "the log holds names only, never the prompt");
 
   // Types are matched after the prefix is set aside; another type does not take the entry.
@@ -410,8 +430,10 @@ expectBash("outside an ADLC project nothing is blocked", "curl https://api.click
   hook(call(proj, "t5", "adlc:architect", "s2"));
   check(hook(start(proj, "e1", "adlc:architect", "s3")).out === "", "sessions do not share entries");
   check(/python-service/.test(hook(start(proj, "e2", "adlc:architect", "s2")).out), "the right session takes its entry");
+  hook(call(noProfile, "t6x", "adlc:architect", "s1", "Your task: design\nDone means: x"));
+  check(hook(start(noProfile, "f0")).out === "" && !existsSync(join(noProfile, "docs", "metrics")), "a delegation without a Load first line (as in 4.x) gets nothing and logs nothing");
   hook(call(noProfile, "t6"));
-  check(hook(start(noProfile, "f1")).out === "" && !existsSync(join(noProfile, "docs", "metrics")), "a project without docs/stack.json is left as in 4.7");
+  check(/python-service/.test(hook(start(noProfile, "f1")).out), "a project without docs/stack.json (a 3D project, or a new one) gets the reminder too");
   hook(call(proj, "t7", "adlc:architect", "s4"));
   check(hook(start(proj, "g1", "adlc:architect", "s4"), { ADLC_HOOKS: "off" }).out === "", "ADLC_HOOKS=off stops it");
   check(hook(start(proj, "g2", "Explore", "s4")).out === "" && hook(start(proj, "g3", "other-plugin:helper", "s4")).out === "", "built-in and other plugins' agents get nothing");

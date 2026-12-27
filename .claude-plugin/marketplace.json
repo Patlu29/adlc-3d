@@ -8,8 +8,17 @@
     {
       "name": "adlc",
       "source": "./",
-      "version": "5.0.0-beta.2",
-      "description": "adlc core (formerly adlc-3d), 5.0 beta"
+      "version": "5.0.0-beta.3",
+      "description": "adlc core (formerly adlc-3d), 5.0 beta: the lifecycle and core roles; add a stack pack"
+    },
+    {
+      "name": "adlc-pack-3d-web",
+      "source": "./packs/3d-web",
+      "version": "5.0.0-beta.3",
+      "description": "3D web stack pack for adlc: the 3D and web developers and their knowledge",
+      "dependencies": [
+        "adlc"
+      ]
     },
     {
       "name": "adlc-pack-python",

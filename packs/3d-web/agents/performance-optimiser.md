@@ -5,9 +5,9 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 color: yellow
 skills:
-  - working-principles
-  - team-conventions
-  - code-rules
+  - adlc:working-principles
+  - adlc:team-conventions
+  - adlc:code-rules
   - webgl-performance
   - asset-compression
 ---

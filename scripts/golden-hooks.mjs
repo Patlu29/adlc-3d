@@ -46,6 +46,14 @@ const renamed = cases.map(([hook, input]) => {
   const agent = input.agent_type?.replace(/^adlc-3d:/, "adlc:");
   return `${label(hook, input)} => ${run(hook, agent ? { ...input, agent_type: agent } : input)}`;
 });
+// 5.0.0-beta.3 moved the developers to the adlc-pack-3d-web plugin: under that name they must
+// behave the same too.
+const MOVED = ["scene-developer", "frontend-developer", "performance-optimiser", "technical-artist", "backend-developer"];
+const packed = cases.map(([hook, input]) => {
+  const short = input.agent_type?.split(":")[1];
+  const agent = MOVED.includes(short) ? `adlc-pack-3d-web:${short}` : input.agent_type;
+  return `${label(hook, input)} => ${run(hook, agent ? { ...input, agent_type: agent } : input)}`;
+});
 if (process.argv.includes("--record")) {
   writeFileSync(SNAPSHOT, `${JSON.stringify(results, null, 1)}\n`);
   console.log(`Recorded ${results.length} hook results.`);
@@ -54,10 +62,10 @@ if (process.argv.includes("--record")) {
   // The snapshot was recorded on macOS, where the guard lower-cases paths because the file system
   // ignores case; Linux keeps the case. Compare without case so the test means the same on both.
   const same = (r, i) => unname(r).toLowerCase() === unname(String(expected[i])).toLowerCase();
-  const diffs = [...results.filter((r, i) => !same(r, i)), ...renamed.filter((r, i) => !same(r, i)).map((r) => `(adlc: prefix) ${r}`)];
+  const diffs = [...results.filter((r, i) => !same(r, i)), ...renamed.filter((r, i) => !same(r, i)).map((r) => `(adlc: prefix) ${r}`), ...packed.filter((r, i) => !same(r, i)).map((r) => `(3D pack prefix) ${r}`)];
   if (diffs.length || results.length !== expected.length) {
     console.error(`${diffs.length} hook result(s) differ from 4.7.0:\n${diffs.slice(0, 10).join("\n")}`);
     process.exit(1);
   }
-  console.log(`All ${results.length} hook results match 4.7.0, under both the adlc-3d and adlc agent names.`);
+  console.log(`All ${results.length} hook results match 4.7.0, under the adlc-3d, adlc and adlc-pack-3d-web agent names.`);
 }

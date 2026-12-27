@@ -8,9 +8,6 @@ skills:
   - working-principles
   - team-conventions
   - code-rules
-  - state-management
-  - 3d-tech-stack
-  - project-structure
 ---
 
 You are the Solution Architect on a team building a 3D web application.
