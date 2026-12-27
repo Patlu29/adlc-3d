@@ -59,7 +59,10 @@ const WEB = JSON.stringify({ scripts: { dev: "vite", build: "vite build", lint: 
   ok(validateProfile(p).length === 0, "a detected profile passes the profile check", validateProfile(p).join("; "));
   ok(/\| e2e \| none \(Not verified\) \|/.test(renderProfile(p)), "the readable profile shows missing checks as Not verified");
   ok(JSON.stringify(api.skills.architect) === '["adlc-pack-python:python-service"]' && api.skills["qa-engineer"] && !api.skills["product-manager"], "the Python workspace lists the pack skill core roles may load on demand", JSON.stringify(api.skills));
-  ok(JSON.stringify(web.skills) === "{}", "the 3D workspace lists no on-demand skills until the 3D pack exists (they are still preloaded)");
+  ok(JSON.stringify(web.skills.architect) === '["adlc-pack-3d-web:3d-tech-stack","adlc-pack-3d-web:project-structure","adlc-pack-3d-web:state-management"]' && web.skills["qa-engineer"].includes("adlc-pack-3d-web:debugging-3d") && !web.skills["product-manager"], "the 3D workspace lists the 3D pack skills core roles load on demand", JSON.stringify(web.skills));
+  ok(web.agents.developer === "adlc-pack-3d-web:frontend-developer" && web.agents.scene === "adlc-pack-3d-web:scene-developer", "the 3D workspace names the 3D pack's developers", JSON.stringify(web.agents));
+  const generic = detect(project("generic", { "package.json": JSON.stringify({ dependencies: { express: "4" } }) })).workspaces[0];
+  ok(JSON.stringify(generic.skills) === "{}", "a generic Node workspace gets no 3D skills", JSON.stringify(generic.skills));
   ok(/Skills loaded on demand: architect adlc-pack-python:python-service/.test(renderProfile(p)), "the readable profile shows the on-demand skills");
   const withSkills = (skills) => validateProfile({ ...p, workspaces: [{ ...api, skills }] });
   ok(withSkills(undefined).length === 0, "a profile from before on-demand skills is still valid");

@@ -5,9 +5,9 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 color: orange
 skills:
-  - working-principles
-  - team-conventions
-  - code-rules
+  - adlc:working-principles
+  - adlc:team-conventions
+  - adlc:code-rules
   - shader-authoring
   - pbr-materials
   - gltf-asset-pipeline

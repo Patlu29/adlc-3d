@@ -10,12 +10,12 @@
 // Claude Code gives SubagentStart no prompt and no tool call ID, so a queued entry is matched to
 // the agent that starts by session and agent type, oldest first. Entries live in an append-only
 // file per session; an entry is taken by creating its claim file exclusively, so parallel hooks
-// never lose an update or take the same entry twice. It acts only in a project with docs/stack.json.
+// never lose an update or take the same entry twice.
 
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentName, emit, failOpen, hooksDisabled, loadProfile, readInput } from "./lib.mjs";
+import { agentName, emit, failOpen, hooksDisabled, readInput } from "./lib.mjs";
 import { appendLog, projectFromCwd, version } from "./runs.mjs";
 
 export const PENDING_MS = 2 * 60 * 1000;
@@ -25,8 +25,15 @@ const SAFE = /[^A-Za-z0-9_-]/g;
 
 const stateDir = () => process.env.ADLC_STATE_DIR || join(tmpdir(), "adlc-state");
 
-// "adlc-3d:x" from before 5.0 is "adlc:x".
-export const normalSkill = (name) => String(name || "").trim().replace(/^adlc-3d:/, "adlc:");
+// Skills that moved to the 3D pack in 5.0.0-beta.3; an old "adlc:" or "adlc-3d:" name for one of
+// them means the pack's skill. Any other "adlc-3d:x" from before 5.0 is "adlc:x".
+export const MOVED_TO_3D = ["threejs-scene", "pbr-materials", "shader-authoring", "gltf-asset-pipeline", "asset-compression", "webgl-performance", "debugging-3d", "3d-interaction-patterns", "3d-tech-stack", "visual-regression", "project-structure", "react-ui-overlay", "state-management", "design-system", "playwright-testing", "api-conventions", "auth-patterns", "static-hosting", "ci-cd-pipeline", "monitoring"];
+export const normalSkill = (name) => {
+  const text = String(name || "").trim();
+  const old = /^adlc(?:-3d)?:(.+)$/.exec(text);
+  if (old && MOVED_TO_3D.includes(old[1])) return `adlc-pack-3d-web:${old[1]}`;
+  return text.replace(/^adlc-3d:/, "adlc:");
+};
 
 // The skills on a prompt's "Load first:" line, plugin-qualified, without duplicates.
 export function loadFirst(prompt) {
@@ -136,10 +143,12 @@ function prune(current) {
   }
 }
 
-// The project, when this hook should act in it: an adlc project with a stack profile, hooks on.
+// The project, when this hook should act in it: an adlc project with hooks on. It acts only on a
+// delegation with a Load first line, which the lifecycle adds with a stack profile or, without one,
+// in a 3D project (including a new one, before it has a package.json); 4.x delegations never had one.
 function projectFor(input) {
   const root = projectFromCwd(input.cwd);
-  if (!root || hooksDisabled(root) || !loadProfile(root)) return null;
+  if (!root || hooksDisabled(root)) return null;
   return root;
 }
 

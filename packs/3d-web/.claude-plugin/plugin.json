@@ -1,0 +1,10 @@
+{
+  "name": "adlc-pack-3d-web",
+  "description": "3D web stack pack for the adlc team: scene, technical art, performance, frontend and backend developer agents, and the knowledge for Three.js / React Three Fiber apps and their web stack (UI, state, testing, APIs, auth, hosting, CI and monitoring). Needs the adlc core plugin.",
+  "version": "5.0.0-beta.3",
+  "author": { "name": "Prakash Rajan" },
+  "license": "UNLICENSED",
+  "homepage": "https://github.com/Patlu29/adlc-3d",
+  "repository": "https://github.com/Patlu29/adlc-3d",
+  "keywords": ["adlc", "3d", "threejs", "react-three-fiber", "webgl", "agents"]
+}

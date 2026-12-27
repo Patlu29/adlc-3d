@@ -8,8 +8,6 @@ skills:
   - working-principles
   - team-conventions
   - code-rules
-  - design-system
-  - 3d-interaction-patterns
 ---
 
 You are the UX/UI Designer on a team building a 3D web application.

@@ -8,9 +8,6 @@ skills:
   - working-principles
   - team-conventions
   - code-rules
-  - playwright-testing
-  - visual-regression
-  - debugging-3d
 ---
 
 You are the QA Engineer on a team building a 3D web application.

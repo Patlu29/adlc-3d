@@ -3,6 +3,7 @@ name: status-is-read-only
 description: /adlc:status reports the iteration and phase from the state file and changes nothing.
 tags: [smoke, read-only]
 runs: 3
+plugins: ["../..", "../../packs/3d-web"]
 execution:
   prompt: /adlc:status
   max_turns: 15

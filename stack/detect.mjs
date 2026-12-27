@@ -20,9 +20,17 @@ import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
 export const PROFILE_VERSION = 1;
-// Per pack, the skills each core role may load on demand. 3d-web is empty until beta.3 moves the 3D
-// skills into their own pack: until then the core agents preload them as in 4.x.
+// Per pack, the skills each core role may load on demand. For 3d-web these are the skills the same
+// roles preloaded in 4.x, now in the adlc-pack-3d-web plugin.
+const WEB3D = (...names) => names.map((n) => `adlc-pack-3d-web:${n}`);
 export const PACK_SKILLS = {
+  "3d-web": {
+    architect: WEB3D("3d-tech-stack", "project-structure", "state-management"),
+    "ux-ui-designer": WEB3D("design-system", "3d-interaction-patterns"),
+    "qa-engineer": WEB3D("playwright-testing", "visual-regression", "debugging-3d"),
+    "security-engineer": WEB3D("auth-patterns", "static-hosting"),
+    "devops-engineer": WEB3D("ci-cd-pipeline", "static-hosting", "monitoring"),
+  },
   python: Object.fromEntries(["architect", "qa-engineer", "security-engineer", "code-reviewer"].map((role) => [role, ["adlc-pack-python:python-service"]])),
 };
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/;
@@ -107,7 +115,7 @@ function nodeWorkspace(root, dir) {
       audit: pm === "npm" ? ["npm", "audit", "--audit-level=high"] : pm === "pnpm" ? ["pnpm", "audit", "--audit-level", "high"] : null,
     },
     qa: deps["@playwright/test"] || frameworks.some((f) => ["react", "next", "vue", "svelte", "@react-three/fiber"].includes(f)) ? "browser" : deps.express || deps.fastify || deps["@nestjs/core"] ? "api" : "unit",
-    agents: is3d ? { developer: "adlc:frontend-developer", scene: "adlc:scene-developer" } : { developer: "frontend-developer" },
+    agents: is3d ? { developer: "adlc-pack-3d-web:frontend-developer", scene: "adlc-pack-3d-web:scene-developer" } : { developer: "adlc-pack-3d-web:frontend-developer" },
     skills: structuredClone(PACK_SKILLS[is3d ? "3d-web" : "generic"] || {}),
     blocked: ["node_modules/", "dist/", "coverage/", ...(is3d ? ["dist-test/", "playwright-report/", "test-results/"] : []), ...(pm === "npm" ? ["package-lock.json"] : pm === "pnpm" ? ["pnpm-lock.yaml"] : pm === "yarn" ? ["yarn.lock"] : [])],
   };

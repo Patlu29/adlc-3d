@@ -77,7 +77,7 @@ Release: $3
 | 1 Plan | Done | CR-1 story added | 2026-11-10 |
 | 2 Design | Skipped | No design change | 2026-11-10 |
 | 3 Build | Done | Picker built, checks pass | 2026-11-11 |
-| 4 Verify | Done | 12 of 12 criteria pass | 2026-11-12 |
+| 4 Verify | Done | 4 of 4 criteria pass | 2026-11-12 |
 | 5 Review | Done | No open findings | 2026-11-12 |
 
 ## Approvals

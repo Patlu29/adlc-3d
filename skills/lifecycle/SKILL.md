@@ -253,7 +253,7 @@ Project folder: <absolute path>
 Iteration and phase: <for example, Iteration 2 (Feature: CR-3), phase 3 Build>
 Cards: <the IDs and card keys this task serves, for example US-7 (CU-86abc12)>
 Workspace: <with a stack profile: the workspace name and root, for example api (services/api)>
-Load first: <only with a stack profile that lists skills for this agent's role: the ones this task needs, for example adlc-pack-python:python-service>
+Load first: <the stack skills this task needs, from the agent's role list (see below), for example adlc-pack-3d-web:debugging-3d>
 Your task: <exactly what to produce, and for which stories or requirements>
 Read first: <documents and handoff notes>
 User decisions: <approvals and answers that affect this task>
@@ -262,8 +262,21 @@ Constraints: <environment notes, what not to touch>
 Done means: <the exit criteria this task serves, the checks that must pass and the evidence to report>
 ```
 
-- With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`); that agent's plugin must be enabled. If it is not, tell the user which pack to enable rather than giving the work to an agent without that stack's knowledge. A profile written before 5.0 may name `adlc-3d:` agents: use the `adlc:` agent of the same name
-- `Load first:` names stack knowledge the agent loads on demand. Take the names from the workspace's `skills` entry for the agent's role in `docs/stack.json`, and choose only those the task needs: each one costs tokens for the whole run. Leave the line out when the profile lists none for the role, and in a project without a profile. The plugin's skills hook gives the agent the line again at its start and records in `docs/metrics/skills.jsonl` which skills were asked for and loaded (names only)
+- **Developers come from a stack pack.** In a 3D project the scene-developer, technical-artist, performance-optimiser, frontend-developer and backend-developer are in the 3D pack: delegate to `adlc-pack-3d-web:<name>`. With a stack profile, delegate a workspace's development to the agent its `agents` names (for example `adlc-pack-python:python-developer`). A profile or handoff written before 5.0.0-beta.3 may name `adlc:` or `adlc-3d:` for one of those five: use the `adlc-pack-3d-web:` agent of the same name. The agent's plugin must be enabled; if it is not, tell the user which pack to install (`claude plugin install adlc-pack-3d-web@prakash-plugins`) rather than giving the work to an agent without that stack's knowledge
+- **`Load first:` names stack knowledge a core agent loads on demand.** Choose only the skills this task needs: each one costs tokens for the whole run. Take them from the agent's role list:
+  - with a stack profile, the workspace's `skills` entry for the role in `docs/stack.json`;
+  - in a 3D project without a profile (including a new one, before it has a `package.json`), or a `3d-web` workspace whose `skills` is empty (profiles written before beta.3), the 3D list below;
+  - otherwise there is no list: leave the line out.
+
+  | Role | 3D list (`adlc-pack-3d-web:`) |
+  |---|---|
+  | architect | 3d-tech-stack, project-structure, state-management |
+  | ux-ui-designer | design-system, 3d-interaction-patterns |
+  | qa-engineer | playwright-testing, visual-regression, debugging-3d |
+  | security-engineer | auth-patterns, static-hosting |
+  | devops-engineer | ci-cd-pipeline, static-hosting, monitoring |
+
+  For example, the architect's first design of a new 3D app needs all three of its skills, but a review of one changed panel needs none. The plugin's skills hook gives the agent the line again at its start and records in `docs/metrics/skills.jsonl` which skills were asked for and loaded (names only). Pack agents (the developers) preload their own knowledge and need no line
 - Give each agent only its own work; do not ask an agent to edit paths it does not own
 - Quote requests, review findings and bug reports in full instead of summarising them
 - For a fix, include the reproduction steps and the failing check

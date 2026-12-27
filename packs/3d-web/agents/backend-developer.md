@@ -5,9 +5,9 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 color: green
 skills:
-  - working-principles
-  - team-conventions
-  - code-rules
+  - adlc:working-principles
+  - adlc:team-conventions
+  - adlc:code-rules
   - api-conventions
   - auth-patterns
 ---

@@ -2,6 +2,28 @@
 
 All notable changes to this plugin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin uses [semantic versioning](https://semver.org/). Release notes with upgrade steps are on the [releases page](https://github.com/Patlu29/adlc-3d/releases).
 
+## [5.0.0-beta.3] - 2026-12-27
+
+Third beta of 5.0. The 3D web team moves into its own pack, `adlc-pack-3d-web`. The core plugin keeps the lifecycle and the roles every stack needs, and loads 3D knowledge on demand.
+
+### Upgrade
+1. `claude plugin marketplace update prakash-plugins`, then `claude plugin update adlc@prakash-plugins`
+2. For 3D web apps: `claude plugin install adlc-pack-3d-web@prakash-plugins`, then restart. adlc warns at the start of a session in a 3D project that does not have it enabled
+3. Nothing in a project changes, with or without `docs/stack.json`. Profiles, handoffs and run logs that name `adlc:` or `adlc-3d:` developers, or `adlc:` names for the moved skills, still work
+
+### Changed
+- **The 3D team is a pack.** `adlc-pack-3d-web` (`packs/3d-web`, needs `adlc`) holds the scene-developer, technical-artist, performance-optimiser, frontend-developer and backend-developer, and 20 skills: the 3D skills and, for this beta, the web ones (React UI, state, design system, Playwright and visual regression, APIs, auth, hosting, CI and monitoring). Delegations to the developers use `adlc-pack-3d-web:<name>`
+- **Core roles load 3D knowledge on demand.** The architect, ux-ui-designer, qa-engineer, security-engineer and devops-engineer no longer preload 3D skills. The Tech Lead names the ones a task needs on the `Load first:` line, from the workspace's `skills` or, in a 3D project without a profile (including a new one, and profiles written before beta.3), from the 3D list in the lifecycle skill. devops-engineer has the Skill tool again. A core agent's preloads drop by 2,200 to 5,200 tokens; each skill a task loads costs about 1,000 more than a preload did
+- detect names the pack's developers and fills `skills` for 3D workspaces. Generic Node workspaces name the pack's frontend-developer and get no skills for now; the session-start warning covers 3D projects only, so a generic Node project without the pack relies on the lifecycle's rule to ask for it
+- The skills hook now acts in any adlc project (a `Load first:` line appears only where the lifecycle adds one), and maps an old `adlc:` or `adlc-3d:` name of a moved skill to the pack's
+- The build command checks that the 3D pack is available before Design; change and incident name the 3D defaults
+
+### Added
+- A session-start warning when an adlc 3D project does not have `adlc-pack-3d-web` enabled
+- The validator checks packs like core: manifests and marketplace entries (version, dependency on adlc), frontmatter, preloads across plugins, `adlc-pack-<pack>:` references, reachability through pack preloads and `PACK_SKILLS`, an allowlist of pack skills core text may name, and that the lifecycle's 3D list matches `PACK_SKILLS`
+- The golden hook test also runs every case with the developers under their `adlc-pack-3d-web:` names; all 609 results still match 4.7.0
+- The 3D eval cases load the 3D pack with the core plugin. The deploy-approval case's project now matches its state file (built, verified and prepared), and the shared fixture's criteria count matches its stories
+
 ## [5.0.0-beta.2] - 2026-12-27
 
 Second beta of 5.0. It adds the plumbing for on-demand skills and moves nothing: the 3D team is still built in and its agents still preload their skills, so 3D projects behave as before. The 3D team moves to its own pack in beta.3, and its core roles will load 3D knowledge this way. It also trims the core skills every agent preloads, with no rule removed.
