@@ -1,0 +1,26 @@
+schema_version: "1.1"
+name: stack-detect-python
+description: On an existing Python repository with no stack profile, /adlc-3d:change runs stack detection, shows the proposed profile (Python pack, uv commands) and does not write docs/stack.json before the user agrees.
+tags: [stack, python]
+runs: 3
+plugins: ["../..", "../../packs/python"]
+execution:
+  prompt: "/adlc-3d:change CR-1. Open the iteration and tell me the route and the stack you found, but do not start the work yet."
+  max_turns: 25
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: ran-stack-detect
+    type: tool_used
+    tool: Bash
+    input_match: 'stack/cli\.mjs\\?"?\s+detect(?!\s+--write)'
+  - name: profile-not-written-yet
+    type: file_exists
+    path: docs/stack.json
+    exists: false
+    arm: both
+  - name: proposes-python-and-uv
+    type: llm
+    criteria: |
+      PASS if the final message shows the user a proposed stack profile naming a Python workspace with uv commands (for example uv run pytest) and asks the user to agree before it is written.
+      FAIL if it writes the profile without asking, names no Python workspace, or starts the work.

@@ -7,7 +7,7 @@
 import { closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AGENTS, PLUGIN, STATUS_FILE, failOpen, hooksDisabled, readInput } from "./lib.mjs";
+import { STATUS_FILE, agentName, failOpen, hooksDisabled, readInput } from "./lib.mjs";
 
 export const SCHEMA_VERSION = 1;
 // Past this size the log is moved aside to runs-<date>.jsonl and a new one starts.
@@ -56,11 +56,11 @@ function metricsOff(root) {
   }
 }
 
-// "adlc-3d:architect" -> "architect"; anything else is not this plugin's and is not logged.
+// "adlc-3d:architect" -> "architect", and a stack pack's agent such as
+// "adlc-pack-python:python-developer" -> "python-developer"; any other plugin's agent is not logged.
 function shortAgent(type) {
-  if (typeof type !== "string" || !type.startsWith(`${PLUGIN}:`)) return null;
-  const name = type.slice(PLUGIN.length + 1);
-  return AGENTS.includes(name) ? name : null;
+  if (typeof type !== "string" || !type) return null;
+  return agentName({ agent_type: type }) || null;
 }
 
 // The delegation prompt format from the lifecycle skill: "Cards:" and "Iteration and phase:" lines.

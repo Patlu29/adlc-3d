@@ -2,7 +2,7 @@
 // Denies writes the team's rules forbid outright. Ownership between agents is only a warning,
 // given after the edit by review.mjs.
 
-import { SECRET_ENV, agentName, emit, failOpen, findProjectRoot, findSecret, hooksDisabled, newText, readInput } from "./lib.mjs";
+import { SECRET_ENV, agentName, emit, failOpen, findProjectRoot, findSecret, hooksDisabled, loadProfile, newText, readInput } from "./lib.mjs";
 
 // Paths relative to the project root. Generated or user-owned, so never hand-edited.
 const BLOCKED_PATHS = [
@@ -18,6 +18,21 @@ const TECH_LEAD_ONLY = /^docs\/(project-status\.md$|lifecycle\/|tracker\/|incide
 // Test fixtures may hold throwaway keys, such as a PEM used to test an upload parser.
 const FIXTURES = /^tests\/(?:.+\/)?fixtures\//;
 
+// With a stack profile, generated output and lockfiles come from it (any depth, so workspaces in
+// sub-folders are covered); the user's source assets stay read only either way.
+function blockedFor(root, caseless) {
+  const profile = loadProfile(root);
+  if (!profile || !Array.isArray(profile.blockedPaths)) return BLOCKED_PATHS;
+  const rules = profile.blockedPaths
+    .filter((p) => typeof p === "string" && p && !p.includes(".."))
+    .map((p) => {
+      // The path being checked is lower-cased only where the file system ignores case.
+      const escaped = (caseless ? p.toLowerCase() : p).replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
+      return [new RegExp(p.endsWith("/") ? `(^|/)${escaped}` : `(^|/)${escaped}$`), "is generated or managed by a tool (docs/stack.json). Change the source or run the tool instead"];
+    });
+  return [...rules, [/(^|\/)assets\/source\//, BLOCKED_PATHS[2][1]]];
+}
+
 function deny(reason) {
   emit("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: `adlc-3d guard: ${reason}` });
 }
@@ -30,7 +45,7 @@ export function check(input) {
   const caseless = process.platform === "darwin" || process.platform === "win32";
   const rel = caseless ? located.rel.toLowerCase() : located.rel;
 
-  for (const [pattern, why] of BLOCKED_PATHS) if (pattern.test(rel)) return `${rel} ${why}.`;
+  for (const [pattern, why] of blockedFor(located.root, caseless)) if (pattern.test(rel)) return `${rel} ${why}.`;
 
   if (SECRET_ENV.test(rel))
     return `${rel} holds secret values and must not be written by an agent. Add the variable name to .env.example and list it in docs/deployment.md; the user sets the value.`;

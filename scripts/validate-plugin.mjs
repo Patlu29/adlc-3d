@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CONNECTOR_AGENTS } from "../hooks/lib.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
@@ -112,8 +113,19 @@ for (const file of agentFiles) {
   const expected = file.replace(/\.md$/, "");
   agentNames.add(expected);
   if (data.name !== expected) fail(path, `name "${data.name}" does not match file name`);
-  for (const key of ["description", "tools", "model"]) {
+  for (const key of ["description", "model"]) {
     if (!data[key]) fail(path, `missing ${key}`);
+  }
+  // Connector agents inherit tools (so they can see the user's connectors, whatever their names) with
+  // the risky built-ins removed; hooks/guard-mcp.mjs keeps them to listed connectors, read only.
+  // Every other agent has a fixed tool list without MCP tools.
+  if (CONNECTOR_AGENTS.includes(expected)) {
+    if (data.tools) fail(path, "a connector agent must not have a tools list (it would hide the connectors); use disallowedTools");
+    const removed = String(data.disallowedTools || "").split(/,\s*/);
+    for (const tool of ["Agent", "Task", "NotebookEdit"]) if (!removed.includes(tool)) fail(path, `disallowedTools must include ${tool}`);
+  } else {
+    if (!data.tools) fail(path, "missing tools");
+    else if (/mcp__/.test(String(data.tools))) fail(path, "only the connector agents may use MCP tools");
   }
   const preloaded = Array.isArray(data.skills) ? data.skills : [];
   for (const skill of preloaded) {

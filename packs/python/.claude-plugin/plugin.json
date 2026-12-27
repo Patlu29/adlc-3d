@@ -1,0 +1,10 @@
+{
+  "name": "adlc-pack-python",
+  "description": "Python stack pack for the adlc team: a Python developer agent and FastAPI service knowledge, used when a project's docs/stack.json names the python pack. Needs the adlc core plugin.",
+  "version": "0.1.0",
+  "author": { "name": "Prakash Rajan" },
+  "license": "UNLICENSED",
+  "homepage": "https://github.com/Patlu29/adlc-3d",
+  "repository": "https://github.com/Patlu29/adlc-3d",
+  "keywords": ["adlc", "python", "fastapi", "agents"]
+}

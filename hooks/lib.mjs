@@ -20,11 +20,34 @@ export const AGENTS = [
   "performance-optimiser",
   "product-manager",
   "qa-engineer",
+  "researcher",
   "scene-developer",
   "security-engineer",
   "technical-artist",
   "ux-ui-designer",
 ];
+
+// Agents that may read the user's connectors (Jira, Confluence, Figma and so on), within the
+// servers the project lists on its "Connectors:" line. hooks/guard-mcp.mjs enforces it.
+export const CONNECTOR_AGENTS = ["architect", "product-manager", "researcher", "ux-ui-designer"];
+
+// "Connectors: atlassian, figma (read only)" in docs/project-status.md -> ["atlassian", "figma"].
+// No line, "none" or "off" -> [].
+export function connectorsFor(root) {
+  let text = "";
+  try {
+    text = readFileSync(join(root, STATUS_FILE), "utf8");
+  } catch {
+    return [];
+  }
+  const line = /^\s*Connectors:\s*(.*)$/im.exec(text);
+  if (!line) return [];
+  return line[1]
+    .replace(/\([^)]*\)/g, "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s && s !== "none" && s !== "off" && /^[a-z0-9_.:-]+$/.test(s));
+}
 
 const CODE_AUTHORS = ["scene-developer", "technical-artist", "frontend-developer", "backend-developer", "performance-optimiser"];
 
@@ -65,6 +88,7 @@ export const OWNERSHIP = [
   ["docs/qa-report.md", ["qa-engineer"]],
   ["docs/code-review.md", ["code-reviewer"]],
   ["docs/security/", ["security-engineer"]],
+  ["docs/research/", ["researcher"]],
   ["tests/unit/", CODE_AUTHORS],
   [".github/", ["devops-engineer"]],
   ["infra/", ["devops-engineer"]],
@@ -146,16 +170,77 @@ export function toPosix(path) {
   return path.split(sep).join("/");
 }
 
-// Returns the agent's short name ("architect") for this plugin's agents, "" for the main thread,
-// and null for an agent from another plugin, which these hooks leave alone.
+// Returns the agent's short name ("architect") for this plugin's agents and for agents from adlc
+// stack packs ("adlc-pack-python:python-developer" is "python-developer"), "" for the main thread,
+// and null for an agent from another plugin, which these hooks leave alone. Pack agents get the
+// team's rules (Tech Lead files, secrets) even in a project without a profile: stricter, never looser.
+const PACK_AGENT = /^adlc-pack-[a-z0-9-]+:([a-z][a-z0-9-]*)$/;
 export function agentName(input) {
   const type = input && typeof input.agent_type === "string" ? input.agent_type : "";
   if (!type) return "";
+  const pack = PACK_AGENT.exec(type);
+  if (pack) return pack[1];
   const short = type.startsWith(`${PLUGIN}:`) ? type.slice(PLUGIN.length + 1) : type;
   return AGENTS.includes(short) ? short : null;
 }
 
-export function ownersOf(rel) {
+// ---------- stack profile (docs/stack.json) ----------
+// When a project has a stack profile, ownership and the never-edit list come from it. Without one,
+// the hooks behave exactly as in 4.7.0 (scripts/golden-hooks.mjs checks this).
+
+export function loadProfile(root) {
+  try {
+    const profile = JSON.parse(readFileSync(join(root, "docs", "stack.json"), "utf8"));
+    return profile && profile.version === 1 && Array.isArray(profile.workspaces) ? profile : null;
+  } catch {
+    return null;
+  }
+}
+
+// "services/api/**/*.py" -> a regular expression. ** crosses folders, * does not.
+export function globToRegExp(glob) {
+  let out = "";
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i];
+    if (c === "*" && glob[i + 1] === "*") {
+      const slash = glob[i + 2] === "/";
+      out += slash ? "(?:.*/)?" : ".*";
+      i += slash ? 2 : 1;
+    } else if (c === "*") out += "[^/]*";
+    else if (c === "?") out += "[^/]";
+    else out += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`);
+}
+
+// How specific a glob is: the length of its text before the first wildcard.
+const specificity = (glob) => glob.split(/[*?]/)[0].length;
+const PROJECT_FILES = /^(docs\/|\.github\/|\.gitignore$|\.env\.example$)/;
+
+function ownersFromProfile(rel, profile) {
+  let best = null;
+  for (const entry of Array.isArray(profile.ownership) ? profile.ownership : []) {
+    if (typeof entry?.glob !== "string" || !Array.isArray(entry.owners)) continue;
+    if (globToRegExp(entry.glob).test(rel) && (!best || specificity(entry.glob) > specificity(best.glob))) best = entry;
+  }
+  if (best) return best.owners;
+  // Project documents, handoff notes and shared root files keep their 4.x owners whatever the stack.
+  if (PROJECT_FILES.test(rel)) return ownersFromMap(rel);
+  // A 3D web workspace keeps the 4.x map, applied inside its own folder.
+  for (const ws of profile.workspaces) {
+    if (ws?.pack !== "3d-web" || typeof ws.root !== "string") continue;
+    const prefix = ws.root === "." ? "" : `${ws.root}/`;
+    if (rel.startsWith(prefix)) return ownersFromMap(rel.slice(prefix.length));
+  }
+  return null;
+}
+
+export function ownersOf(rel, profile = null) {
+  if (profile) return ownersFromProfile(rel, profile);
+  return ownersFromMap(rel);
+}
+
+function ownersFromMap(rel) {
   let best = null;
   for (const [prefix, owners] of OWNERSHIP) {
     const matches = prefix.endsWith("/") ? rel.startsWith(prefix) : rel === prefix;

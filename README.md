@@ -81,8 +81,11 @@ The lifecycle state is kept in `docs/project-status.md`, so a new session picks 
 | devops-engineer | Pipeline and hosting configuration |
 | code-reviewer | Reviews every change line by line before it is tested; never edits code |
 | security-engineer | Threat model at design, security review before release, when security is affected; never edits code |
+| researcher | Researches libraries, APIs, versions, licences and advisories on the web, on request, and writes cited, dated answers to `docs/research/`; never edits code |
 
 Each agent can also be used on its own for work in its area.
+
+**Connectors.** Planning and design agents (architect, product-manager, researcher, ux-ui-designer) can read the connectors you list on a `Connectors:` line in `docs/project-status.md`, for example `Connectors: atlassian, figma`. They only read: a hook blocks every write through a connector, and every server that controls your browser, terminal or Claude itself. Without the line, agents use no connectors.
 
 ## How the team avoids mistakes
 
