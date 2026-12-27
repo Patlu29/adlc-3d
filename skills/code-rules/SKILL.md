@@ -8,17 +8,13 @@ user-invocable: false
 
 These rules set the standard for every file of code the team writes: TypeScript and TSX, GLSL, CSS, config, tests and workflows. The working-principles skill covers how you work and the team-conventions skill covers who owns what; this skill covers what good code looks like here.
 
-They exist because several agents write code in parallel without seeing each other's work. The result should read as if one careful engineer wrote it, pass the architect's release review the first time, and stay safe and fast on a mid-range phone.
-
 ## Precedence
 
-| # | Source | Example |
-|---|---|---|
-| 1 | A user decision in your task prompt or `docs/project-status.md` | "The client's CMS must be able to embed the viewer" |
-| 2 | `docs/architecture.md` and the ADRs in `docs/decisions/` | An ADR that chooses a sanitiser for rich text |
-| 3 | The project's ESLint, Prettier and TypeScript config | Import order, line length |
-| 4 | This skill | |
-| 5 | Code examples in other skills | Where an example breaks a rule here, follow the rule |
+1. A user decision in your task prompt or `docs/project-status.md`
+2. `docs/architecture.md` and the ADRs in `docs/decisions/`
+3. The project's ESLint, Prettier and TypeScript config
+4. This skill
+5. Code examples in other skills: where an example breaks a rule here, follow the rule
 
 The security rules in section 5 are the exception: only a user decision recorded in `docs/project-status.md` can waive one. Whenever you follow a higher source over a rule here, record it under **Decisions** in your handoff note and name the source.
 
@@ -54,7 +50,7 @@ The security rules in section 5 are the exception: only a user decision recorded
 
 ## 4. File rules
 
-- Edit only paths you own, as the team-conventions skill sets out. New files go where the project-structure skill puts them; if no folder fits, request one from the architect under **Requests for other agents** instead of creating a new top-level folder
+- New files go where the project-structure skill puts them; if no folder fits, request one from the architect under **Requests for other agents** instead of creating a new top-level folder
 - Name files as the project-structure skill says. For anything it does not cover, match the nearest existing file
 - Never hand-edit `package-lock.json`, build output or any file a tool regenerates. Change the input and regenerate
 - Never commit `.env` files with values, `dist/`, `dist-test/`, test reports, `node_modules/`, or editor and OS files
@@ -71,26 +67,11 @@ The security rules in section 5 are the exception: only a user decision recorded
 - No runtime requests to third-party domains (fonts, scripts, decoders, environment presets) unless `docs/architecture.md` lists the domain. Self-host instead; the 3d-tech-stack skill explains why
 - The test hook exists only in development and test builds, guarded as the state-management skill shows. Never enable it, or any debug panel, from a URL parameter alone
 - Never log tokens, cookies, personal data, or full request or response bodies
-- Never install a package yourself. When you request one, state what it loads at runtime and from where
+- When you request a package from the architect, state what it loads at runtime and from where
 - Backend code follows the api-conventions and auth-patterns skills. In addition, never build a query, file path or shell command by joining strings with request data, and resolve upload paths inside a fixed directory so `../` cannot escape it
 - Workflows give each job only the `permissions:` it needs and read credentials only from the repository's secret store
 
-### OWASP Top 10 mapping
-
-The security-engineer's review traces these rules to the OWASP Top 10 (2021). A breach that is exploitable in this app is **critical**; a missing control that the threat model relies on is **major**; hardening beyond that is **minor**. A critical finding must be fixed before release; only the user can accept a major one as a known issue.
-
-| OWASP category | Covered by |
-|---|---|
-| A01 Broken access control | auth-patterns role checks on every protected route; upload paths resolved inside a fixed directory |
-| A02 Cryptographic failures | No secrets in client code; HTTPS only (HSTS in the static-hosting skill); managed auth providers and hashed passwords (auth-patterns) |
-| A03 Injection | No data turned into HTML or code; no queries, paths or commands built from request data; `https:` checks on URLs |
-| A04 Insecure design | Threats considered in `docs/architecture.md` for each external input: uploads, URL parameters, API calls and embeds |
-| A05 Security misconfiguration | Security headers and content security policy (static-hosting); test hook absent from production; least-privilege workflow permissions |
-| A06 Vulnerable and outdated components | Only the architect adds dependencies; `npm audit`, licence check and Dependabot in the pipeline (ci-cd-pipeline) |
-| A07 Identification and authentication failures | auth-patterns: managed provider, secure session cookies, rate limiting |
-| A08 Software and data integrity failures | `npm ci` from the lockfile; pinned action versions; external data validated before use; no runtime third-party scripts |
-| A09 Security logging and monitoring failures | Backend logs security events without tokens or personal data (api-conventions) |
-| A10 Server-side request forgery | GLB only, or glTF with no external URLs; the backend never fetches a URL taken from request data without an allow-list |
+The security-engineer traces these rules to the OWASP Top 10 in its review. A breach that is exploitable in this app is **critical**; a missing control that the threat model relies on is **major**; hardening beyond that is **minor**. A critical finding must be fixed before release; only the user can accept a major one as a known issue.
 
 ## 6. Performance habits
 
@@ -126,20 +107,8 @@ If you have no command-line tool, run the same pattern with the Grep tool over t
 - [ ] No `any`, unjustified `!`, `@ts-ignore` or `eslint-disable` in your code
 - [ ] External data is validated before use, and nothing from data becomes HTML or code
 - [ ] No empty `catch`, floating promise, or effect without a cleanup
-- [ ] No `console.log`, commented-out code, unused export or orphaned file
+- [ ] No `console.log`, commented-out code or unused exports
 - [ ] Nothing allocates or writes state inside `useFrame`
 - [ ] No 3D import outside `src/scene/`, and no new third-party runtime request
 - [ ] Files and functions are within the size guide, and tuning values are named
 - [ ] Every rule you departed from is recorded under **Decisions** with its source
-
-## Common mistakes
-
-| Mistake | Result | Do this instead |
-|---|---|---|
-| `const scene = (await res.json()) as Scene` | A bad response crashes deep in the scene, far from the cause | Validate the shape, then use the typed value |
-| `catch {}` around a model load | A blank canvas and no message for the user | Call `setSceneError` with a message |
-| `new Vector3()` inside `useFrame` | Garbage collection stutter every few seconds | Create it once in a `useRef` and reuse it |
-| Copying a store field into `useState` | The UI and the scene disagree after the next change | Select the field directly |
-| A store type redeclared in `src/scene/` | It drifts from the contract without a compile error | Import the type from `src/state/` |
-| A fetch in an effect without an abort | A slow, stale response overwrites the current one | Abort in the cleanup and ignore outdated responses |
-| `(window as any).__APP_TEST__` in a spec | Typos in hook fields pass the type check and fail at run time | Use the shared test hook type |
