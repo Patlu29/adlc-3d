@@ -16,7 +16,7 @@ const ROTATE_BYTES = 5 * 1024 * 1024;
 const CARD_ID = /\b(?!CU-|REL-)[A-Z]{2,4}-\d+\b(?!\.\d)/g;
 
 let pluginVersion = null;
-function version() {
+export function version() {
   if (pluginVersion === null) {
     try {
       const manifest = join(dirname(fileURLToPath(import.meta.url)), "..", ".claude-plugin", "plugin.json");
@@ -48,7 +48,7 @@ function isLink(path) {
   }
 }
 
-function metricsOff(root) {
+export function metricsOff(root) {
   try {
     return /^\s*Metrics:\s*off\b/im.test(readFileSync(join(root, STATUS_FILE), "utf8"));
   } catch {
@@ -114,9 +114,15 @@ export function record(input) {
   if (!event) return false;
   const root = projectFromCwd(input.cwd);
   if (!root || hooksDisabled(root) || metricsOff(root)) return false;
+  return appendLog(root, "runs", event);
+}
+
+// Appends one event to docs/metrics/<name>.jsonl. Shared with the skills hook.
+export function appendLog(root, name, event) {
+  if (metricsOff(root)) return false;
   const docs = join(root, "docs");
   const dir = join(docs, "metrics");
-  const file = join(dir, "runs.jsonl");
+  const file = join(dir, `${name}.jsonl`);
   // A cloned project could ship docs/metrics or the log as a link to a file elsewhere: never
   // follow one. Only a real folder and a real file (or none yet) are written.
   if (lstatSync(docs).isSymbolicLink()) return false;
@@ -131,7 +137,7 @@ export function record(input) {
   } catch {
     // No log yet.
   }
-  if (size > ROTATE_BYTES) renameSync(file, join(dir, `runs-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.jsonl`));
+  if (size > ROTATE_BYTES) renameSync(file, join(dir, `${name}-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.jsonl`));
   // One short write per event, opened for append, so parallel agents do not interleave lines.
   // O_NOFOLLOW closes the gap between the check above and the open.
   const fd = openSync(file, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW || 0), 0o644);

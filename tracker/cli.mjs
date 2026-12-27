@@ -13,7 +13,7 @@ import { createGitHubClient, runGh } from "./github.mjs";
 import { createHash } from "node:crypto";
 import { CHANNELS, sendNotifications } from "./notify.mjs";
 import { COMPLETED, isDate, localDate, renderSprintReport, velocity } from "./sprints.mjs";
-import { parseRuns, mergeRuns, renderMetrics } from "./metrics.mjs";
+import { parseRuns, mergeRuns, renderMetrics, skillLoads } from "./metrics.mjs";
 import { renderDashboard } from "./dashboard.mjs";
 import { acquireLock, loadState, readJson, releaseLock, renderBoard, trackerPaths, writeJsonAtomic } from "./store.mjs";
 
@@ -888,6 +888,7 @@ function cmdMetrics(ctx, { flags }) {
     bugList: parseBugs(read("docs/qa-report.md")),
     runs: mergeRuns(parsed.events),
     badRunLines: parsed.bad,
+    skills: skillLoads(parseRuns(existsSync(metricsDir) ? readdirSync(metricsDir).filter((f) => /^skills(-[\dT-]+)?\.jsonl$/.test(f)).sort().map((f) => readFileSync(join(metricsDir, f), "utf8")).join("\n") : "").events),
   };
   const text = renderMetrics(inputs);
   if (flags.print) {

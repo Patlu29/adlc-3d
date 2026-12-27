@@ -58,6 +58,12 @@ const WEB = JSON.stringify({ scripts: { dev: "vite", build: "vite build", lint: 
   ok(p.blockedPaths.includes(".venv/") && p.blockedPaths.includes("uv.lock") && p.blockedPaths.includes("node_modules/") && p.blockedPaths.includes("package-lock.json"), "generated paths of both stacks are listed", JSON.stringify(p.blockedPaths));
   ok(validateProfile(p).length === 0, "a detected profile passes the profile check", validateProfile(p).join("; "));
   ok(/\| e2e \| none \(Not verified\) \|/.test(renderProfile(p)), "the readable profile shows missing checks as Not verified");
+  ok(JSON.stringify(api.skills.architect) === '["adlc-pack-python:python-service"]' && api.skills["qa-engineer"] && !api.skills["product-manager"], "the Python workspace lists the pack skill core roles may load on demand", JSON.stringify(api.skills));
+  ok(JSON.stringify(web.skills) === "{}", "the 3D workspace lists no on-demand skills until the 3D pack exists (they are still preloaded)");
+  ok(/Skills loaded on demand: architect adlc-pack-python:python-service/.test(renderProfile(p)), "the readable profile shows the on-demand skills");
+  const withSkills = (skills) => validateProfile({ ...p, workspaces: [{ ...api, skills }] });
+  ok(withSkills(undefined).length === 0, "a profile from before on-demand skills is still valid");
+  ok(withSkills({ architect: ["python-service"] }).length === 1 && withSkills({ architect: "adlc:x" }).length === 1 && withSkills(["adlc:x"]).length === 1, "skills must map roles to lists of plugin:skill names");
 
   const poetry = project("poetry", { "pyproject.toml": '[tool.poetry]\nname = "x"\n[tool.poetry.dependencies]\npython = "^3.12"\nflask = "^3"\n', "poetry.lock": "" });
   const pw = detect(poetry).workspaces[0];

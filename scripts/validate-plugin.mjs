@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONNECTOR_AGENTS } from "../hooks/lib.mjs";
+import { PACK_SKILLS } from "../stack/detect.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
@@ -137,6 +138,31 @@ for (const file of agentFiles) {
   for (const heading of ["## How you think", "## Before you start", "## Boundaries", "## Before you report"]) {
     if (!body.includes(heading)) fail(path, `missing section "${heading}"`);
   }
+}
+
+// On-demand skills: each core role a pack lists must be able to use the Skill tool, the skill must
+// exist in that pack, and the role must not preload it as well (it would be paid for twice).
+// An agent given the Skill tool in a fixed list is told to load only its Load first skills.
+for (const [pack, roles] of Object.entries(PACK_SKILLS)) {
+  for (const [role, names] of Object.entries(roles)) {
+    const agent = agents.find((a) => a.data.name === role);
+    if (!agent) {
+      fail("stack/detect.mjs", `PACK_SKILLS.${pack} names the role ${role}, which is not an agent`);
+      continue;
+    }
+    const tools = String(agent.data.tools || "").split(/,\s*/);
+    const removed = String(agent.data.disallowedTools || "").split(/,\s*/);
+    if (agent.data.tools ? !tools.includes("Skill") : removed.includes("Skill")) fail(agent.path, `needs the Skill tool to load ${pack} pack skills on demand`);
+    for (const name of names) {
+      const [plugin, skill] = name.split(":");
+      if (plugin !== `adlc-pack-${pack}` || !existsSync(join(root, "packs", pack, "skills", skill, "SKILL.md"))) fail("stack/detect.mjs", `PACK_SKILLS.${pack} lists ${name}, which is not a skill of that pack`);
+      if ((agent.data.skills || []).some((s) => s === name || s === skill)) fail(agent.path, `preloads ${name}, which it also loads on demand`);
+    }
+  }
+}
+for (const { path, data, body } of agents) {
+  if (String(data.tools || "").split(/,\s*/).includes("Skill") && !/Load first/.test(body.slice(body.indexOf("## Boundaries"))))
+    fail(path, "has the Skill tool, so its Boundaries must say to load only the skills on the Load first line");
 }
 
 // Cross-references in every skill and agent body
