@@ -23,6 +23,9 @@ const RULES = [
   // Any field (-f, -F, attached or not) makes gh api send a POST, so fields count as writes.
   // Within one command: line continuations count, but not the next command after |, & or ;.
   [/\bgh\s+api\b[^;&|]*?(?:-X\s*=?\s*(?:POST|PATCH|PUT|DELETE)\b|--method[=\s]+(?:POST|PATCH|PUT|DELETE)\b|\s-[fF]|--(?:raw-)?field\b|--input\b|\bgraphql\b)/i, "writes through gh api are made only by the tracker command; read-only gh commands are fine"],
+  // A speed bump, not a wall: a determined command can disguise it. The trust record itself is out of
+  // the script's reach, which is the real control.
+  [/\brunner\.mjs\b[^;&|]*(?:\btrust\b|\$)/, "trusting a Code Mode configuration lets it run commands with the user's secrets, so only the user does it, in their own terminal"],
   [/\bgh\s+alias\s+(?:set|import)\b/, "gh aliases could hide issue or project writes from this guard; the user sets aliases in their own terminal"],
 ];
 
