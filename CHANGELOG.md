@@ -4,7 +4,7 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [5.0.0-beta.2] - 2026-12-27
 
-Second beta of 5.0. It adds the plumbing for on-demand skills and moves nothing: the 3D team is still built in and its agents still preload their skills, so 3D projects behave as before. The 3D team moves to its own pack in beta.3, and its core roles will load 3D knowledge this way.
+Second beta of 5.0. It adds the plumbing for on-demand skills and moves nothing: the 3D team is still built in and its agents still preload their skills, so 3D projects behave as before. The 3D team moves to its own pack in beta.3, and its core roles will load 3D knowledge this way. It also trims the core skills every agent preloads, with no rule removed.
 
 ### Upgrade
 1. `claude plugin marketplace update prakash-plugins`, then `claude plugin update adlc@prakash-plugins`
@@ -19,6 +19,7 @@ Second beta of 5.0. It adds the plumbing for on-demand skills and moves nothing:
 - qa-engineer, security-engineer and code-reviewer have the Skill tool (devops-engineer does not: no pack lists skills for it, and the tool costs tokens on every run), and are told to load only the skills on their Load first line
 - The validator checks that every role a pack lists can use the Skill tool, that the listed skill exists in that pack, that the role does not also preload it, and that any agent with the Skill tool has the Load first boundary
 - The golden hook test also runs with session and agent IDs present; all 609 results still match 4.7.0
+- **Smaller core skills.** Every agent preloads less: about 1,360 tokens fewer for each code-writing agent and 580 for the product-manager and researcher, with no rule removed. team-conventions drops the phase-by-phase table (agents get their phase and Done means from the task prompt; the lifecycle skill keeps it) and the hooks table (the hooks' own messages carry the detail), and keeps the contracts as one paragraph. The contracts table moves to the architect, who writes them. code-rules loses its examples table and lines repeated from team-conventions; its OWASP Top 10 mapping moves into the security-engineer, its only reader, and the severity rules stay in code-rules
 
 ## [5.0.0-beta.1] - 2026-12-07
 

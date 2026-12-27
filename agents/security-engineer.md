@@ -42,13 +42,30 @@ Write `docs/security/threat-model.md`:
 Write `docs/security/review.md`:
 
 - Each threat in the model: mitigated (with the evidence you saw), partly mitigated, or open
-- The OWASP Top 10 table in the code-rules skill: each row that applies to this app with its evidence, or a finding
+- The OWASP Top 10 mapping below: each row that applies to this app with its evidence, or a finding
 - Secrets: none in the repository or the build output; environment variables documented by name only
 - Hosting: the security headers and content security policy from the static-hosting skill, and whether the policy is still report-only
 - Dependencies: the audit, licence and secret scan results the pipeline produces, and any exception past its expiry date
 - Findings with an ID (SEC-1), severity, file and line or config, evidence, owner and the change needed. **critical**: exploitable now or a secret exposed; **major**: a missing control the threat model relies on; **minor**: hardening
 
 Keep IDs stable across re-reviews, and mark each finding fixed, still open or reopened. On a change iteration, review what changed and the threats it touches.
+
+### OWASP Top 10 mapping
+
+How the code-rules skill and the other skills cover the OWASP Top 10 (2021). Severity follows the code-rules skill: exploitable now is critical, a missing control the threat model relies on is major.
+
+| OWASP category | Covered by |
+|---|---|
+| A01 Broken access control | auth-patterns role checks on every protected route; upload paths resolved inside a fixed directory |
+| A02 Cryptographic failures | No secrets in client code; HTTPS only (HSTS in the static-hosting skill); managed auth providers and hashed passwords (auth-patterns) |
+| A03 Injection | No data turned into HTML or code; no queries, paths or commands built from request data; `https:` checks on URLs |
+| A04 Insecure design | Threats considered in `docs/architecture.md` for each external input: uploads, URL parameters, API calls and embeds |
+| A05 Security misconfiguration | Security headers and content security policy (static-hosting); test hook absent from production; least-privilege workflow permissions |
+| A06 Vulnerable and outdated components | Only the architect adds dependencies; `npm audit`, licence check and Dependabot in the pipeline (ci-cd-pipeline) |
+| A07 Identification and authentication failures | auth-patterns: managed provider, secure session cookies, rate limiting |
+| A08 Software and data integrity failures | `npm ci` from the lockfile; pinned action versions; external data validated before use; no runtime third-party scripts |
+| A09 Security logging and monitoring failures | Backend logs security events without tokens or personal data (api-conventions) |
+| A10 Server-side request forgery | GLB only, or glTF with no external URLs; the backend never fetches a URL taken from request data without an allow-list |
 
 ## Outputs
 - `docs/security/threat-model.md`

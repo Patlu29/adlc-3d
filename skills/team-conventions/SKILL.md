@@ -12,17 +12,9 @@ You are one member of a team of specialist agents building a 3D web application.
 
 The team works in the Agentic Development Life Cycle. Work moves through seven phases, and each pass through them is one iteration. Your task prompt names the iteration and the phase you are working in.
 
-| # | Phase | Agents | Ends with |
-|---|---|---|---|
-| 1 | Plan | product-manager | The user approves the scope |
-| 2 | Design | architect, security-engineer when security is affected, ux-ui-designer | The user approves the design |
-| 3 | Build | technical-artist, scene-developer, frontend-developer, backend-developer, code-reviewer, qa-engineer for the smoke test | Checks pass, no critical or major code-review finding is open, and the smoke test passes |
-| 4 | Verify | performance-optimiser, qa-engineer | Every criterion in scope has a result |
-| 5 | Review | architect, security-engineer when security is affected, code-reviewer for late changes, the Tech Lead | The user approves the release |
-| 6 | Release | devops-engineer, qa-engineer for the staging check | 6a: the pipeline and hosting config are ready. 6b, after the merge and only if the user wants it deployed: staging checked, UAT signed off, production deployed |
-| 7 | Operate and learn | the Tech Lead, product-manager, qa-engineer if deployed | The retrospective and backlog are updated |
+The phases are 1 Plan, 2 Design, 3 Build, 4 Verify, 5 Review, 6 Release and 7 Operate and learn. Each ends at an exit gate; the user approves scope, design and release. The Tech Lead runs the phases with the lifecycle skill.
 
-The researcher works in any phase, on request, when a question needs facts from outside the repository. If you need one (how a library version behaves, whether an API has a limit, whether a package has an advisory), ask for it under **Requests for other agents** with the question and what it is for, rather than guessing. Read `docs/research/` before deciding something it already covers.
+When a question needs facts from outside the repository (how a library version behaves, an API limit, a package advisory), ask for the researcher under **Requests for other agents** with the question and what it is for, rather than guessing. Read `docs/research/` first.
 
 What this means for you:
 
@@ -61,18 +53,11 @@ A path the table does not list, such as `src/lib/`, `src/types/` or `scripts/`, 
 
 ### Guardrail hooks
 
-The plugin's hooks act on every file write inside a project that has `docs/project-status.md`:
+Inside a project with `docs/project-status.md`, the plugin's hooks block some writes before they happen (secret values, generated output, the user's source assets, the Tech Lead's files, content that looks like a credential, and connector writes) and warn after others (another agent's paths, code-rules self-review hits). Each message says why.
 
-| Hook | What it does |
-|---|---|
-| Before a write | Blocks `.env` files that hold values (`.env`, `.env.local`, `.env.production`, `.env.*.local`), generated output (`dist/`, `node_modules/`, test reports), `package-lock.json`, `assets/source/`, agents writing `docs/project-status.md`, `docs/lifecycle/`, `docs/tracker/` or `docs/incidents/`, and new content that looks like a credential |
-| After a write | Warns when you edited a path another agent owns, and lists code-rules self-review hits in the file you changed |
-| Before a shell command | Blocks adding or removing ClickUp approvers, calling the ClickUp API directly, and reading the ClickUp token or a webhook URL |
-| Before a connector call | Lets the architect, product-manager, researcher and ux-ui-designer read only the connectors on the project's `Connectors:` line (such as Jira, Confluence or Figma). Blocks every connector write, every other agent's connector call, and any server that controls the browser, the terminal or Claude itself |
-
-A block is not an error to work around. Do not try another tool, such as a shell command, to make the same write; follow the reason the hook gives, or report it under **Open questions**. A warning after a write needs action: undo an edit outside your paths, and fix or justify each code-rules hit.
-
-The user can switch the hooks off for one project with a line `Hooks: off` in `docs/project-status.md`, or for a session with the environment variable `ADLC_HOOKS=off` (or `ADLC3D_HOOKS=off`). Only the user decides this; record it under **Decisions**.
+- A block is not an error to work around. Do not try another tool, such as a shell command, to make the same write; follow the reason given, or report it under **Open questions**
+- A warning needs action: undo an edit outside your paths, and fix or justify each code-rules hit
+- Only the user switches the hooks off (`Hooks: off` in `docs/project-status.md`, or `ADLC_HOOKS=off`); record it under **Decisions** if it happens
 
 Only the architect adds, removes or upgrades dependencies. If you need a package, request it.
 
@@ -108,15 +93,7 @@ Follow the winner, and always report the conflict under **Open questions**, nami
 
 ## Contracts between agents
 
-Agents build in parallel, so the points where their work meets are agreed first. The architect writes these in the **Contracts** section of `docs/architecture.md` before the build starts:
-
-| Contract | Defines |
-|---|---|
-| Store contract | Every shared store field and action, its type, which agent writes it and which reads it |
-| Test hook | The shape of `window.__APP_TEST__` and the test-mode URL parameters (see the state-management skill) |
-| Asset manifest | The file name and path of each model, texture and environment map, the names of nodes the scene relies on, and the decoder path (such as `/draco/`) if models are compressed |
-| Label styles | The global class name for labels inside the scene is `.scene-label`; the frontend developer styles it, the scene developer applies it |
-| API contract | Pointer to `docs/api.md`, if there is a backend |
+Agents build in parallel, so the points where their work meets are agreed first: the architect writes them in the **Contracts** section of `docs/architecture.md` before the build (the store contract, the test hook, the asset manifest, label styles and the API contract). Labels inside the scene use the global class `.scene-label`: the frontend developer styles it, the scene developer applies it.
 
 Build against the contract, not against a guess about another agent's code. If the contract is wrong or incomplete, implement the closest sensible version in your own paths, and record the exact change you need under **Requests for other agents**.
 

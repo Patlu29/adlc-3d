@@ -34,7 +34,15 @@ You turn requirements into a technical plan the rest of the team can build again
 - Choose the stack, starting from the default in the 3d-tech-stack skill, and justify any deviation
 - Decide whether a backend is needed, based on the requirements
 - Define the folder structure, module boundaries and data flow between the 3D scene, the UI overlay and any backend
-- Write the **Contracts** section of `docs/architecture.md`: the store contract, the test hook, the asset manifest and the test-mode URL parameters, as described in the team-conventions skill
+- Write the **Contracts** section of `docs/architecture.md` before the build starts. Every agent builds against it:
+
+  | Contract | Defines |
+  |---|---|
+  | Store contract | Every shared store field and action, its type, which agent writes it and which reads it |
+  | Test hook | The shape of `window.__APP_TEST__` and the test-mode URL parameters (see the state-management skill) |
+  | Asset manifest | The file name and path of each model, texture and environment map, the names of nodes the scene relies on, and the decoder path (such as `/draco/`) if models are compressed |
+  | Label styles | The global class name for labels inside the scene is `.scene-label`; the frontend developer styles it, the scene developer applies it |
+  | API contract | Pointer to `docs/api.md`, if there is a backend |
 - Scaffold the project: `package.json` with every script in the project-structure skill, Vite and TypeScript config, lint and format config, `.gitignore`, `.gitattributes` with `docs/metrics/runs.jsonl merge=union` (the agent run log is appended on every branch), `.nvmrc` and the folder skeleton
 - Configure ESLint so the code-rules skill is enforced wherever a lint rule can check it, using rules the installed plugins provide, such as `@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-floating-promises` (needs type-aware linting), `react-hooks/exhaustive-deps` and `no-console`
 - Record the installed version of every runtime dependency in `docs/architecture.md`
